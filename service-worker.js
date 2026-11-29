@@ -4,7 +4,7 @@
 // dürfen deshalb nur die EIGENEN Caches gelöscht werden, sonst nimmt diese
 // App den anderen bei jedem Update die Offline-Kopie weg.
 const CACHE_PREFIX = "eth-zeiterfassung-";
-const CACHE_NAME = CACHE_PREFIX + "v7";
+const CACHE_NAME = CACHE_PREFIX + "v8";
 
 const ASSETS = [
   "./",
@@ -14,10 +14,16 @@ const ASSETS = [
   "./shared/common.js",
   "./css/style.css",
   "./demo/seed.json",
+  "./icons/zeiterfassung-180.png",
   "./icons/zeiterfassung-192.png",
   "./icons/zeiterfassung-512.png",
-  "./fonts/nudica-light-webfont.woff2",
-  "./fonts/nudica-medium-webfont.woff2",
+  // Titelschrift (Rückfall für "apparat" aus dem Adobe-Kit) und Textschrift
+  // liegen selbst gehostet -- das Kit ist die einzige externe Adresse und
+  // steht bewusst NICHT im Cache (fremder Origin, siehe fetch-Handler).
+  "./fonts/archivo-latin-900-normal.woff2",
+  "./fonts/instrument-sans-latin-400-normal.woff2",
+  "./fonts/instrument-sans-latin-500-normal.woff2",
+  "./fonts/instrument-sans-latin-600-normal.woff2",
   "./dashboard/",
   "./dashboard/index.html",
   "./dashboard/css/style.css",

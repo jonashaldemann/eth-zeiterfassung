@@ -1,51 +1,36 @@
-/* Schriften, Farbtokens und die Dialog-/Formular-Styles kommen aus dem
-   gemeinsamen ../../css/style.css, das in index.html VOR dieser Datei
-   geladen wird. Hier stehen nur die Regeln, die dieses Dashboard allein
-   betreffen (breitere Spalte, Filterleiste, Diagramme). */
+/* Schriften, Farbtokens, Kopfzeile, Navigationsleiste und die
+   Dialog-/Formular-Styles kommen aus dem gemeinsamen ../../css/style.css,
+   das in index.html VOR dieser Datei geladen wird. Hier stehen nur die
+   Regeln, die diese Auswertung allein betreffen (breitere Spalte,
+   Filterleiste, Diagramme). */
 
-* { box-sizing: border-box; }
-
-html, body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-light);
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px 10px;
-}
-.topbar h1 {
-  font-family: var(--font-medium);
-  font-size: 18px;
-  font-weight: normal;
-  margin: 0;
-}
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.icon-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  padding: 6px;
-  border-radius: 8px;
-}
-.icon-btn:active { background: var(--surface-2); }
-
-main {
+/* Breiter als die Erfassung (480 px): die Einträge-Tabelle hat vier
+   Spalten und soll auf dem Tablet/Rechner nicht unnötig schmal stehen.
+   Kopfzeile und Navigationsleiste ziehen mit, damit alles bündig bleibt. */
+main, .topbar, .tabbar-inner {
   max-width: 640px;
-  margin: 0 auto;
-  padding: 0 16px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
 }
+
+.page-title {
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+  font-size: 26px;
+  line-height: 1;
+  margin: 0;
+}
+
+.icon-btn.round {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.icon-btn.round:active { background: var(--border); }
 
 .filters {
   display: flex;
@@ -56,11 +41,12 @@ main {
   flex: 1;
   min-width: 110px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: none;
   color: var(--text);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-family: var(--font-light);
+  border-radius: var(--radius-btn);
+  padding: 12px 14px;
+  font-family: var(--font-text);
+  font-weight: 500;
   font-size: 14px;
 }
 .filters-range-sep {
@@ -78,70 +64,108 @@ main {
 
 .summary-card {
   background: var(--surface);
-  border-radius: 18px;
-  padding: 20px;
-  text-align: center;
+  border-radius: var(--radius-card);
+  padding: 18px;
 }
 .summary-total {
-  font-family: var(--font-medium);
-  font-size: 32px;
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 52px;
+  letter-spacing: -2px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  /* "12 h 30 min" ist auf 375 px breiter als die Karte, wenn es in einer
+     Zeile stehen muss -- lieber umbrechen als überlaufen. */
+  overflow-wrap: anywhere;
 }
 .summary-sub {
   font-size: 13px;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-bottom: 6px;
 }
 
-.chart-block h2, .table-block h2 {
-  font-family: var(--font-medium);
-  font-size: 13px;
-  color: var(--text-muted);
-  font-weight: normal;
-  margin: 0 0 8px 4px;
+.chart-block h2, .table-block-wrap h2 {
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+  font-size: 15px;
+  color: var(--text);
+  margin: 0 0 10px 4px;
 }
+
+/* ---------- Nach Projekt ---------- */
 
 .bar-chart {
   background: var(--surface);
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  border-radius: var(--radius-card);
+  padding: 6px 16px;
 }
+/* Eine Zeile pro Projekt: Farbquadrat, Name, schmaler Balken, Dauer. */
 .bar-row {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
 }
-.bar-row-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
+.bar-row:last-child { border-bottom: none; }
+.bar-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
 }
-.bar-row-name { font-family: var(--font-medium); }
-.bar-row-value { color: var(--text-muted); }
+.bar-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.bar-row-value {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
 .bar-track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--surface-2);
+  width: 70px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-soft);
   overflow: hidden;
+  flex: none;
 }
 .bar-fill {
+  display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 .bar-empty {
   color: var(--text-muted);
   font-size: 13px;
   text-align: center;
-  padding: 6px 0;
+  padding: 12px 0;
 }
+
+/* Auf schmalen Geräten rückt die Zeile enger zusammen und der Balken wird
+   kürzer, statt ihn wegzulassen -- sonst bliebe für lange Projektnamen
+   ("Digital Passport Explorer") zu wenig Platz. */
+@media (max-width: 400px) {
+  .bar-row { gap: 8px; }
+  .bar-track { width: 44px; }
+}
+
+/* ---------- Nach Tag ---------- */
 
 .vbar-chart {
   background: var(--surface);
-  border-radius: 14px;
-  padding: 14px 16px;
-  height: 140px;
+  border-radius: var(--radius-card);
+  padding: 16px;
+  height: 160px;
   display: flex;
   align-items: flex-end;
   gap: 3px;
@@ -151,39 +175,20 @@ main {
    renderDayBarChart() in dashboard.js); kein horizontales Scrollen mehr
    nötig, auch nicht bei einem ganzen Jahr mit bis zu 366 Balken.
    max-width begrenzt die Breite bei wenigen Tagen (Woche/Monat), damit die
-   Balken dort nicht unnötig breit gezogen werden. */
+   Balken dort nicht unnötig breit gezogen werden.
+   Die Säulen sind bewusst einfarbig schwarz: renderDayBarChart() summiert
+   pro Tag und kennt die Aufteilung nach Projekt nicht. */
 .vbar {
   flex: 1 1 0;
   min-width: 0;
-  max-width: 10px;
-  min-height: 2px;
-  border-radius: 3px 3px 0 0;
-  background: var(--accent-primary);
+  max-width: 26px;
+  min-height: 3px;
+  border-radius: 5px;
+  background: #000;
 }
-.vbar-empty { background: var(--surface-2); }
+.vbar-empty { background: #EDEDED; }
 
-.table-block {
-  background: var(--surface);
-  border-radius: 14px;
-  padding: 4px 0;
-  overflow: hidden;
-}
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td {
-  text-align: left;
-  padding: 10px 12px;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--border);
-}
-th {
-  font-family: var(--font-medium);
-  font-weight: normal;
-  color: var(--text-muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
+/* ---------- Einträge ---------- */
+
 td.comment-cell { white-space: normal; min-width: 160px; color: var(--text-muted); }
-tbody tr:last-child td { border-bottom: none; }
 .empty-row td { text-align: center; color: var(--text-muted); padding: 20px; }

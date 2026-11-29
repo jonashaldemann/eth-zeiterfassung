@@ -2,26 +2,23 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F2EFEA">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F2">
 <title>Zeiterfassung — Auswertung</title>
 <link rel="icon" href="../icons/zeiterfassung-192.png">
-<link rel="stylesheet" href="../css/style.css?v=7">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="apple-touch-icon" href="../icons/zeiterfassung-180.png">
+<!-- Titelschrift "apparat" aus dem Adobe-Kit, siehe ../index.html. -->
+<link rel="stylesheet" href="https://use.typekit.net/vdb2mla.css">
+<link rel="stylesheet" href="../css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 
 <header class="topbar">
-  <h1>Auswertung</h1>
+  <h1 class="page-title">Auswertung</h1>
   <div class="topbar-actions">
-    <a class="icon-btn" href="../" aria-label="Zeiterfassung" title="Zeiterfassung">
-      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3l9 8h-3v9h-5v-6H11v6H6v-9H3z" fill="currentColor"/></svg>
-    </a>
-    <button id="refreshBtn" class="icon-btn" aria-label="Aktualisieren" title="Aktualisieren">
+    <button id="refreshBtn" class="icon-btn round" aria-label="Aktualisieren" title="Aktualisieren">
       <svg viewBox="0 0 24 24" width="20" height="20"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08a6 6 0 11-1.49-6.14L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg>
-    </button>
-    <button id="settingsBtn" class="icon-btn" aria-label="Einstellungen" title="Einstellungen">
-      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm8.94 3.5l1.6-1.25a.5.5 0 00.12-.65l-1.5-2.6a.5.5 0 00-.6-.22l-1.9.76a7.4 7.4 0 00-1.3-.75l-.28-2.02a.5.5 0 00-.5-.43h-3a.5.5 0 00-.5.43l-.28 2.02c-.47.2-.9.45-1.3.75l-1.9-.76a.5.5 0 00-.6.22l-1.5 2.6a.5.5 0 00.12.65l1.6 1.25a7.6 7.6 0 000 1.5l-1.6 1.25a.5.5 0 00-.12.65l1.5 2.6c.13.22.4.31.6.22l1.9-.76c.4.3.83.55 1.3.75l.28 2.02c.05.25.26.43.5.43h3c.24 0 .45-.18.5-.43l.28-2.02c.47-.2.9-.45 1.3-.75l1.9.76c.2.09.47 0 .6-.22l1.5-2.6a.5.5 0 00-.12-.65l-1.6-1.25c.05-.25.06-.5.06-.75s-.01-.5-.06-.75z" fill="currentColor"/></svg>
     </button>
   </div>
 </header>
@@ -47,13 +44,8 @@
   <section class="status-line" id="statusLine">Lädt…</section>
 
   <section class="summary-card">
-    <div class="summary-total" id="summaryTotal">–</div>
     <div class="summary-sub" id="summarySub">&nbsp;</div>
-  </section>
-
-  <section class="chart-block">
-    <h2>Nach Projekt</h2>
-    <div class="bar-chart" id="chartByProject"></div>
+    <div class="summary-total" id="summaryTotal">–</div>
   </section>
 
   <section class="chart-block">
@@ -61,23 +53,48 @@
     <div class="vbar-chart" id="chartByDay"></div>
   </section>
 
-  <section class="table-block">
+  <section class="chart-block">
+    <h2>Nach Projekt</h2>
+    <div class="bar-chart" id="chartByProject"></div>
+  </section>
+
+  <section class="table-block-wrap">
     <h2>Einträge</h2>
-    <div class="table-wrap">
-      <table id="entriesTable">
-        <thead>
-          <tr>
-            <th>Datum</th>
-            <th>Projekt</th>
-            <th>Dauer</th>
-            <th>Kommentar</th>
-          </tr>
-        </thead>
-        <tbody id="entriesBody"></tbody>
-      </table>
+    <div class="table-block">
+      <div class="table-wrap">
+        <table id="entriesTable">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Projekt</th>
+              <th>Dauer</th>
+              <th>Kommentar</th>
+            </tr>
+          </thead>
+          <tbody id="entriesBody"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 </main>
+
+<!-- Navigationsleiste unten, gleiche Ziele wie in der Haupt-App. -->
+<nav class="tabbar" aria-label="Hauptbereiche">
+  <div class="tabbar-inner">
+    <a class="tab" href="../">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>
+      Erfassen
+    </a>
+    <a class="tab active" href="index.html" aria-current="page">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="3" y="12" width="4.5" height="9" rx="1.5"/><rect x="9.75" y="4" width="4.5" height="17" rx="1.5"/><rect x="16.5" y="9" width="4.5" height="12" rx="1.5"/></svg></span>
+      Auswertung
+    </a>
+    <button class="tab" id="settingsBtn" type="button">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>
+      Einstellungen
+    </button>
+  </div>
+</nav>
 
 <!-- Einstellungen (dieselben Element-IDs wie in allen Modulen, siehe
      shared/common.js, initSettingsUI()) -->
@@ -115,7 +132,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=7"></script>
-<script src="js/dashboard.js?v=7"></script>
+<script src="../shared/common.js?v=8"></script>
+<script src="js/dashboard.js?v=8"></script>
 </body>
 </html>

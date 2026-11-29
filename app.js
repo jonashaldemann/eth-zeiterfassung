@@ -23,9 +23,21 @@ const LS_KEYS = {
 const TARGET_FOLDER_PATH = DATA_FOLDER_PATH;
 
 // Farbpalette für dynamisch erzeugte Projekt-Buttons (zyklisch, falls mehr
-// Projekte als Farben vorhanden sind) -- abgeleitet vom Referenzbild
-// (gedeckte Erdtöne: Taubenblau, Salbeigrün, Terrakotta, Schiefergrün, Greige).
-const PROJECT_COLOR_PALETTE = ["#4F7089", "#8F9A85", "#C97960", "#626F68", "#8C8171", "#7A95A6"];
+// Projekte als Farben vorhanden sind) -- die Farben von LL HIL. Jede Farbe
+// hat drei Töne: "brillant" für laufende/volle Flächen, "tonal" für ruhige
+// Farbfelder, "text" für Schrift auf hellem Grund. Auf einer
+// Brilliant-Fläche steht die Schrift schwarz, nicht weiss -- weiss ist
+// darauf zu kontrastarm.
+// Dieselbe Palette steht in dashboard/js/dashboard.js, damit ein Projekt in
+// App und Auswertung dieselbe Farbe trägt.
+const PROJECT_COLOR_PALETTE = [
+  { brillant: "#1B86FF", tonal: "#CDE3FB", text: "#005EC9" }, // Blau
+  { brillant: "#00C349", tonal: "#C3EAD2", text: "#01722B" }, // Grün
+  { brillant: "#B82AFF", tonal: "#EFCEFF", text: "#8B00D5" }, // Violett
+  { brillant: "#FFA100", tonal: "#FEF2DE", text: "#9A5C00" }, // Orange
+  { brillant: "#FF2235", tonal: "#FFDCDF", text: "#CC0012" }, // Rot
+  { brillant: "#464646", tonal: "#E5E5E5", text: "#464646" }  // Grau
+];
 
 // Projektliste aus projekte.txt auf der Nextcloud (Array von { id, name },
 // siehe shared/common.js, refreshProjekte()) -- die Nummer (id) wird hier
@@ -88,9 +100,15 @@ function projectIndexFromAction(action) {
 function projectLabel(action) {
   return action || "";
 }
+// Liefert das Farbtripel { brillant, tonal, text } des Projekts.
 function projectColor(action) {
   if (!action) return null;
   return PROJECT_COLOR_PALETTE[stringHash(action) % PROJECT_COLOR_PALETTE.length];
+}
+// Die drei Töne als CSS-Variablen für ein Element -- die Stilvorlage kennt
+// keine Projektfarben, sie greift nur auf diese Variablen zu.
+function colorVars(farbe) {
+  return `--brillant:${farbe.brillant};--tonal:${farbe.tonal};--projtext:${farbe.text}`;
 }
 
 // ---------- Zustandsautomat ----------
@@ -159,8 +177,14 @@ function renderProjectButtons() {
 
   container.innerHTML = projectList
     .map((p) => {
-      const color = projectColor(p.name) || PROJECT_COLOR_PALETTE[0];
-      return `<button class="proj-btn" data-action="${escapeHtml(p.name)}" style="--accent:${color}">${escapeHtml(p.name)}</button>`;
+      const farbe = projectColor(p.name) || PROJECT_COLOR_PALETTE[0];
+      // Der Hinweis "● läuft" auf der aktiven Kachel kommt aus der
+      // Stilvorlage (.proj-btn.active .proj-top::after) -- hier steht
+      // deshalb nur das Farbfeld und der Name.
+      return `<button class="proj-btn" data-action="${escapeHtml(p.name)}" style="${colorVars(farbe)}">
+        <span class="proj-top"><span class="proj-swatch" aria-hidden="true"></span></span>
+        <span class="proj-name">${escapeHtml(p.name)}</span>
+      </button>`;
     })
     .join("");
   container.querySelectorAll(".proj-btn").forEach((btn) => {
@@ -181,25 +205,44 @@ function render() {
 
   if (current) {
     statusLabel.textContent = projectLabel(current.action) + " läuft";
+    // Punkt in der Projektfarbe (CSS: .status-label.running::before) --
+    // nur solange etwas läuft.
+    const farbe = projectColor(current.action) || PROJECT_COLOR_PALETTE[0];
+    statusLabel.classList.add("running");
+    statusLabel.style.setProperty("--dot", farbe.brillant);
+    statusLabel.style.setProperty("--dot-ring", farbe.tonal);
   } else {
     // Hiess früher "Pausiert" -- seit der Pause-Knopf weg ist (er tat
     // dasselbe wie Stop) wäre das irreführend: es läuft schlicht nichts.
     statusLabel.textContent = "Nichts läuft";
+    statusLabel.classList.remove("running");
   }
 
+  renderHeaderDate();
   renderToday();
   renderSyncLine();
   tickTimer(); // sofort aktualisieren, nicht erst nach 1s
 }
 
+// Datum unter dem Titel im Kopf, z.B. "Mittwoch, 25. November".
+function renderHeaderDate() {
+  const el = document.getElementById("headerDate");
+  if (!el) return;
+  el.textContent = new Date().toLocaleDateString("de-CH", {
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  });
+}
+
 function tickTimer() {
   const statusTimer = document.getElementById("statusTimer");
-  if (current) {
-    const elapsed = Math.round((Date.now() - new Date(current.start)) / 1000);
-    statusTimer.textContent = formatHMS(Math.max(0, elapsed));
-  } else {
-    statusTimer.textContent = "00:00:00";
-  }
+  const elapsed = current ? Math.max(0, Math.round((Date.now() - new Date(current.start)) / 1000)) : 0;
+  // Die Sekunden stehen in einem eigenen Element, damit sie grau gesetzt
+  // werden können (siehe .status-timer .sec) -- der Blick soll auf
+  // Stunden und Minuten liegen.
+  const [h, m, s] = formatHMS(elapsed).split(":");
+  statusTimer.innerHTML = `${h}:${m}<span class="sec">:${s}</span>`;
 }
 
 function computeTodayTotals(today) {
@@ -233,10 +276,13 @@ function renderToday() {
     .map((id) => {
       const commentVal = comments[bucketKey(today, id)] || "";
       const name = projectLabel(id);
-      const color = projectColor(id) || "inherit";
-      return `<li data-project-id="${escapeHtml(id)}">
+      // Die Projektfarbe wird nur noch als Balken links gezeigt (CSS:
+      // .today-list li::before), der Name steht schwarz -- farbige Schrift
+      // war auf dem hellen Grund schlecht lesbar.
+      const farbe = projectColor(id) || PROJECT_COLOR_PALETTE[0];
+      return `<li data-project-id="${escapeHtml(id)}" style="${colorVars(farbe)}">
         <div class="today-row-main">
-          <span class="proj-name" style="color:${color}">${escapeHtml(name)}</span>
+          <span class="proj-name">${escapeHtml(name)}</span>
           <span class="today-row-actions">
             <span class="proj-time" data-role="time">${formatHM(totals[id])}</span>
             <button type="button" class="today-edit-btn" data-project-id="${escapeHtml(id)}"
@@ -292,17 +338,28 @@ function onCommentChange(e) {
   trySync();
 }
 
+// Die Statusplakette oben rechts. Die drei Zustände, die der Text schon
+// immer unterschied, sind jetzt auch farbig: grün-tonal, wenn alles
+// gespeichert ist, rot-tonal bei einem Fehlschlag, sonst neutral.
+function setSyncState(line, zustand) {
+  line.classList.toggle("ok", zustand === "ok");
+  line.classList.toggle("err", zustand === "err");
+}
+
 function renderSyncLine() {
   const line = document.getElementById("syncLine");
   if (!isConfigured()) {
     line.textContent = "Nextcloud noch nicht eingerichtet · Einstellungen ⚙";
+    setSyncState(line, "neutral");
     return;
   }
   const tage = `${dirtyBuckets.length} Projekttag${dirtyBuckets.length === 1 ? "" : "e"}`;
   if (dirtyBuckets.length === 0) {
     line.textContent = "Synchronisiert";
+    setSyncState(line, "ok");
   } else if (!navigator.onLine) {
     line.textContent = `Offline · ${tage} werden später synchronisiert`;
+    setSyncState(line, "neutral");
   } else if (syncFehler) {
     // Den Grund zeigen statt "wird synchronisiert…" zu behaupten, während in
     // Wirklichkeit jeder Versuch scheitert. Die Einträge selbst sind sicher:
@@ -311,8 +368,10 @@ function renderSyncLine() {
     const rest = syncRueckzug.restSek();
     const wann = rest > 0 ? ` · neuer Versuch in ${Math.ceil(rest / 60)} min` : "";
     line.textContent = `${tage} nicht gespeichert: ${syncFehler}${wann}`;
+    setSyncState(line, "err");
   } else {
     line.textContent = `${tage} werden synchronisiert…`;
+    setSyncState(line, "neutral");
   }
 }
 

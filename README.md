@@ -292,11 +292,14 @@ localStorage und Cache-Speicher nach Origin, nicht nach Pfad:
   in der Auswertung.
 - **`PROXY_URL` darf leer sein** — dann geht es direkt gegen die Nextcloud
   (siehe Datenschutz oben).
-- **Nur die zwei gebrauchten Webfonts** (Nudica Light/Medium als woff/woff2)
-  statt des ganzen Schriftordners. Ob die Lizenz die Weiterverbreitung in
-  einem zweiten öffentlichen Repo deckt, ist nicht geprüft — falls nicht,
-  reicht es, die beiden `@font-face`-Blöcke am Anfang von `css/style.css` zu
-  löschen; die Schriftfamilien haben bereits einen System-Fallback.
+- **Andere Schriften.** Statt Nudica (ungeklärte Lizenz für ein zweites
+  öffentliches Repo) liegen unter `fonts/` nur noch Instrument Sans und
+  Archivo, beide unter der SIL Open Font License — die Weiterverbreitung
+  hier ist damit gedeckt. Die Titelschrift Apparat kommt aus einem
+  Adobe-Kit (`use.typekit.net`, siehe `index.html`) und ist die **einzige
+  externe Adresse** der App; fehlt sie, übernimmt das selbst gehostete
+  Archivo 900. Das Kit muss für die ausliefernde Domain freigeschaltet
+  sein.
 
 ---
 

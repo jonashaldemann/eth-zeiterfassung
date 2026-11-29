@@ -8,8 +8,16 @@
    angemeldet -> Demo-Beispieldaten.
    ============================================================ */
 
-// Gleiche Palette wie die Haupt-App, für konsistente Farben pro Projekt.
-const PROJECT_COLOR_PALETTE = ["#4F7089", "#8F9A85", "#C97960", "#626F68", "#8C8171", "#7A95A6"];
+// Gleiche Palette wie die Haupt-App (siehe app.js), für konsistente Farben
+// pro Projekt -- die Farben von LL HIL mit je drei Tönen.
+const PROJECT_COLOR_PALETTE = [
+  { brillant: "#1B86FF", tonal: "#CDE3FB", text: "#005EC9" }, // Blau
+  { brillant: "#00C349", tonal: "#C3EAD2", text: "#01722B" }, // Grün
+  { brillant: "#B82AFF", tonal: "#EFCEFF", text: "#8B00D5" }, // Violett
+  { brillant: "#FFA100", tonal: "#FEF2DE", text: "#9A5C00" }, // Orange
+  { brillant: "#FF2235", tonal: "#FFDCDF", text: "#CC0012" }, // Rot
+  { brillant: "#464646", tonal: "#E5E5E5", text: "#464646" }  // Grau
+];
 
 let allRows = []; // alle geladenen Zeilen des gewählten Jahres, ungefiltert
 
@@ -302,9 +310,11 @@ function stringHash(s) {
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return Math.abs(h);
 }
+// Liefert den Brilliant-Ton des Projekts -- die Auswertung zeigt Farben
+// nur als kleine Flächen (Quadrat, Balken), dort trägt der volle Ton.
 function projectColorFor(projectName) {
-  if (!projectName) return "#8C8171";
-  return PROJECT_COLOR_PALETTE[stringHash(projectName) % PROJECT_COLOR_PALETTE.length];
+  if (!projectName) return PROJECT_COLOR_PALETTE[5].brillant;
+  return PROJECT_COLOR_PALETTE[stringHash(projectName) % PROJECT_COLOR_PALETTE.length].brillant;
 }
 
 function renderAll() {
@@ -365,13 +375,13 @@ function renderBarChart(containerId, grouped, colorByProject) {
   container.innerHTML = grouped
     .map((g) => {
       const pct = Math.max(4, Math.round((g.minutes / max) * 100));
-      const color = colorByProject ? projectColorFor(g.name) : "#4F7089";
+      // Ohne Projektbezug bleibt es bei der Handlungsfarbe Schwarz.
+      const color = colorByProject ? projectColorFor(g.name) : "#000";
       return `<div class="bar-row">
-        <div class="bar-row-label">
-          <span class="bar-row-name">${escapeHtml(g.name)}</span>
-          <span class="bar-row-value">${formatHM(g.minutes)}</span>
-        </div>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>
+        <span class="bar-dot" style="background:${color}"></span>
+        <span class="bar-row-name">${escapeHtml(g.name)}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${color}"></span></span>
+        <span class="bar-row-value">${formatHM(g.minutes)}</span>
       </div>`;
     })
     .join("");

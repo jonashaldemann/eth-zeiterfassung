@@ -1,75 +1,166 @@
-@font-face {
-  font-family: "Nudica-Light";
-  src:
-    url("../fonts/nudica-light-webfont.woff2") format("woff2"),
-    url("../fonts/nudica-light-webfont.woff") format("woff");
-  font-weight: normal;
-  font-style: normal;
-}
+/* ============================================================
+   Zeiterfassung — gemeinsame Stilvorlage (App und Auswertung)
 
+   Gestaltung nach LL HIL: heller Grund, weisse Karten, Schwarz als
+   Handlungsfarbe. Die Projektfarben kommen ausschliesslich aus
+   PROJECT_COLOR_PALETTE in app.js/dashboard.js und werden als
+   CSS-Variablen (--brillant/--tonal/--projtext) an die einzelnen
+   Elemente gehängt -- hier stehen keine Projektfarben.
+   ============================================================ */
+
+/* Instrument Sans (OFL) und Archivo (OFL) liegen selbst gehostet unter
+   fonts/ -- kein CDN, die App soll auch offline vollständig aussehen.
+   Die Titelschrift "apparat" kommt zusätzlich aus dem Adobe-Kit (siehe
+   <link> in den index.html); schlägt das fehl oder ist man offline,
+   greift Archivo 900 als nahe Rückfallschrift. */
 @font-face {
-  font-family: "Nudica-Medium";
-  src:
-    url("../fonts/nudica-medium-webfont.woff2") format("woff2"),
-    url("../fonts/nudica-medium-webfont.woff") format("woff");
-  font-weight: normal;
+  font-family: "Archivo";
+  src: url("../fonts/archivo-latin-900-normal.woff2") format("woff2");
+  font-weight: 900;
   font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../fonts/instrument-sans-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../fonts/instrument-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
 }
 
 :root {
-  --bg: #F2EFEA;
-  --surface: #FAF8F4;
-  --surface-2: #EAE6DC;
-  --text: #46433C;
-  --text-muted: #A79C8C;
-  --border: #E3DED2;
-  --accent-primary: #4F7089;
-  --font-light: "Nudica-Light", -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-medium: "Nudica-Medium", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #F2F2F2;
+  --surface: #FFFFFF;
+  --surface-2: #F2F2F2;
+  --text: #000000;
+  --text-muted: #6B6B6B;
+  --border: #E5E5E5;
+  --line-soft: #F0F0F0;
+  /* Handlungsfarbe: Schwarz. Projektfarben kennzeichnen nur Projekte. */
+  --accent-primary: #000000;
+
+  --ok-bg: #C3EAD2;
+  --ok-fg: #01722B;
+  --err-bg: #FFDCDF;
+  --err-fg: #CC0012;
+
+  --font-head: "apparat", "Archivo", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-text: "Instrument Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --radius-card: 24px;
+  --radius-tile: 18px;
+  --radius-btn: 16px;
+  /* Höhe der festen Navigationsleiste unten -- main hält unten so viel
+     Abstand frei, dass die letzte Zeile nicht darunter verschwindet. */
+  --tabbar-h: 88px;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-light);
+  font-family: var(--font-text);
+  font-weight: 400;
   overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
   display: flex;
   flex-direction: column;
-  padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Titelschrift: immer Grossbuchstaben, siehe Gestaltungsvorgabe. */
+.h-title {
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.5px;
+}
+
+/* ---------- Kopfzeile ---------- */
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px calc(10px + env(safe-area-inset-top)) 20px;
-  padding-top: max(16px, env(safe-area-inset-top));
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 16px 14px;
+  padding-top: max(10px, env(safe-area-inset-top));
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Blaues Quadrat mit "HIL" -- das einzige Markenzeichen im Kopf. Blau ist
+   hier Marken-, nicht Projektfarbe. */
+.brand-mark {
+  font-family: var(--font-head);
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  background: #1B86FF;
+  color: #000;
+  font-size: 13px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.brand-text { min-width: 0; }
+
 .topbar h1 {
-  font-family: var(--font-medium);
-  font-size: 17px;
-  font-weight: normal;
-  letter-spacing: 0.2px;
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.5px;
+  font-size: 19px;
+  line-height: 1;
   margin: 0;
-  color: var(--text);
+}
+
+.brand-date {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .icon-btn {
   background: none;
   border: none;
-  color: var(--text-muted);
+  color: var(--text);
   padding: 6px;
-  border-radius: 8px;
+  border-radius: 10px;
   display: flex;
+  cursor: pointer;
 }
 .icon-btn:active { background: var(--surface-2); }
 
@@ -77,11 +168,12 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex: none;
 }
 
 main {
   flex: 1;
-  padding: 0 16px 24px;
+  padding: 0 16px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -90,52 +182,104 @@ main {
   width: 100%;
 }
 
+/* ---------- Statuskarte ---------- */
+
 .status-card {
   background: var(--surface);
-  border-radius: 20px;
-  padding: 22px 20px;
-  text-align: center;
+  border-radius: var(--radius-card);
+  padding: 18px 18px 16px;
 }
 
 .status-label {
-  font-size: 14px;
-  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
   min-height: 18px;
 }
 
+/* Punkt in der Projektfarbe, nur solange etwas läuft (Klasse wird in
+   render() gesetzt, Farben kommen als --dot/--dot-ring mit). */
+.status-label.running::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot, #000);
+  box-shadow: 0 0 0 4px var(--dot-ring, transparent);
+  flex: none;
+  margin-left: 4px;
+}
+
 .status-timer {
-  font-family: var(--font-medium);
-  font-size: 44px;
-  font-weight: normal;
-  letter-spacing: 1px;
-  margin-top: 4px;
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 62px;
+  letter-spacing: -2px;
+  line-height: 1;
+  margin-top: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+/* Sekunden zurücknehmen: der Blick soll auf Stunden und Minuten liegen. */
+.status-timer .sec { color: #BDBDBD; }
 
+/* Statusplakette oben rechts (syncLine): grün-tonal, wenn alles
+   gespeichert ist, rot-tonal bei einem Fehlschlag, sonst neutral. */
 .sync-line {
-  margin-top: 8px;
+  flex: 0 1 auto;
+  max-width: 52%;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 5px 10px;
+}
+.sync-line:empty { display: none; }
+.sync-line.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.sync-line.err { background: var(--err-bg); color: var(--err-fg); }
+
+/* ---------- Projektkacheln ---------- */
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 2px 4px -6px;
+}
+.section-head h2 {
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+  font-size: 15px;
+  margin: 0;
+}
+.section-hint {
   font-size: 12px;
   color: var(--text-muted);
-  min-height: 16px;
 }
 
 .button-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
 /* Erklärung statt leerer Knopfreihe, wenn die Projektliste fehlt
    (siehe renderProjectButtons() in app.js). Über die volle Breite des
-   Rasters, sonst stünde der Text in einer Spalte von einem Drittel. */
+   Rasters, sonst stünde der Text in einer Spalte von der halben Breite. */
 .grid-hinweis {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 14px 16px;
+  padding: 16px 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-tile);
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-muted);
@@ -147,54 +291,117 @@ main {
   word-break: break-all;
 }
 
+.proj-btn {
+  border: none;
+  font-family: var(--font-text);
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+.proj-btn:active { transform: scale(0.97); }
+
+#projectButtons .proj-btn {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-tile);
+  padding: 12px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.proj-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+/* Farbfeld in der Tonal-Farbe des Projekts -- im Ruhezustand das einzige
+   farbige Element der Kachel. */
+.proj-swatch {
+  width: 22px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--tonal, var(--surface-2));
+  flex: none;
+}
+
+#projectButtons .proj-btn .proj-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  /* Lange Projektnamen ("Digital Passport Explorer") sollen umbrechen und
+     nicht aus der Kachel laufen. */
+  overflow-wrap: anywhere;
+}
+
+/* Läuft das Projekt, färbt sich die ganze Kachel in der Brilliant-Farbe.
+   Schrift bleibt schwarz -- auf diesen Flächen ist Weiss zu kontrastarm. */
+#projectButtons .proj-btn.active {
+  background: var(--brillant, var(--accent-primary));
+  color: #000;
+}
+#projectButtons .proj-btn.active .proj-swatch { background: rgba(0, 0, 0, 0.22); }
+#projectButtons .proj-btn.active .proj-top::after {
+  content: "● läuft";
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Stop / Nachtragen (in der Statuskarte) ---------- */
+
 .control-buttons {
   display: grid;
   /* Zwei Knöpfe (Stop, Nachtragen) -- "Pause" ist entfallen, es tat
      dasselbe wie "Stop". */
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.proj-btn {
-  --accent: #5B7C99;
-  aspect-ratio: 1 / 0.72;
-  border-radius: 16px;
-  border: none;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-family: var(--font-medium);
-  font-size: 17px;
-  font-weight: normal;
+.control-buttons .proj-btn {
+  border-radius: var(--radius-btn);
+  padding: 13px;
+  font-size: 15px;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 8px;
-  transition: transform 0.08s ease, filter 0.15s ease;
+  gap: 8px;
+}
+.control-buttons .proj-btn[data-action="STOP"] { background: #000; color: #fff; }
+.control-buttons .proj-btn.manual { background: var(--surface-2); color: #000; }
+
+/* Quadrat bzw. Plus vor der Beschriftung -- rein dekorativ, deshalb als
+   CSS-Inhalt und nicht als eigenes Element im HTML. */
+.control-buttons .proj-btn[data-action="STOP"]::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.control-buttons .proj-btn.manual::before {
+  content: "+";
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
 }
 
-.proj-btn.active {
-  filter: brightness(0.88);
-  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.55);
-}
-
-.proj-btn:active { transform: scale(0.96); }
-
-.control-buttons .proj-btn {
-  aspect-ratio: auto;
-  padding: 16px 6px;
-  font-size: 14px;
-}
-.control-buttons .proj-btn[data-action="STOP"] { --accent: #B5654C; }
-.control-buttons .proj-btn.manual { --accent: #A79C8C; }
+/* ---------- "Heute" ---------- */
 
 .today h2, .recent-block h2 {
-  font-family: var(--font-medium);
-  font-size: 13px;
-  letter-spacing: 0.3px;
-  color: var(--text-muted);
-  font-weight: normal;
-  margin: 0 0 8px 4px;
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+  font-size: 15px;
+  color: var(--text);
+  margin: 0 0 10px 4px;
 }
 
 .today-list {
@@ -202,16 +409,35 @@ main {
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 
 .today-list li {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  position: relative;
+  padding: 12px 16px 12px 22px;
+  border-bottom: 1px solid var(--line-soft);
 }
 .today-list li:last-child { border-bottom: none; }
-.today-list li.empty { color: var(--text-muted); text-align: center; font-size: 14px; padding: 13px 16px; }
+.today-list li.empty {
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 14px;
+  padding: 16px;
+}
+
+/* Farbbalken links in der Projektfarbe -- die Farbe steht als --brillant
+   an der Zeile (siehe renderToday()). */
+.today-list li[data-project-id]::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--brillant, var(--border));
+}
 
 .today-row-main {
   display: flex;
@@ -219,60 +445,133 @@ main {
   align-items: baseline;
   width: 100%;
   gap: 12px;
-  font-size: 15px;
-  margin-bottom: 6px;
+  font-size: 14px;
+  margin-bottom: 8px;
 }
 
-.today-list .proj-name { font-family: var(--font-medium); }
-.today-list .proj-time { font-family: var(--font-light); color: var(--text-muted); }
+.today-list .proj-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.today-list .proj-time {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today-row-actions {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  flex: none;
+}
+.today-edit-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px 2px 4px 8px;
+}
+.today-edit-btn:active { color: var(--text); }
 
 .comment-input {
   width: 100%;
   background: var(--surface-2);
   border: none;
   color: var(--text);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: 12px;
+  padding: 9px 12px;
   font-size: 13px;
-  font-family: var(--font-light);
+  font-family: var(--font-text);
 }
 .comment-input::placeholder { color: var(--text-muted); }
 .comment-input:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
-/* Demomodus-Hinweis (shared/common.js, zeigeDemoBanner()) -- liegt als
-   erstes Element im body, schiebt also den Rest nach unten statt etwas zu
-   überdecken. */
+/* ---------- Navigationsleiste unten ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar-inner {
+  max-width: 480px;
+  margin: 0 auto;
+  height: var(--tabbar-h);
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding-top: 10px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-text);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tab-icon {
+  display: flex;
+  padding: 4px 18px;
+  border-radius: 16px;
+}
+/* Aktiver Eintrag: schwarze Pille. */
+.tab.active { color: var(--text); }
+.tab.active .tab-icon { background: #000; color: #fff; }
+
+/* ---------- Demomodus-Hinweis ---------- */
+/* (shared/common.js, zeigeDemoBanner()) -- liegt als erstes Element im
+   body, schiebt also den Rest nach unten statt etwas zu überdecken. */
 #demoBanner {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
   flex-wrap: wrap;
-  background: #BF9B4F;
-  color: #2E2A24;
+  background: #FEF2DE;
+  color: #9A5C00;
   font-size: 12.5px;
   line-height: 1.4;
   padding: 9px 16px;
   text-align: center;
 }
-#demoBanner strong { font-family: var(--font-medium); font-weight: normal; }
+#demoBanner strong { font-weight: 600; }
 #demoBanner button {
-  background: rgba(0,0,0,0.14);
+  background: rgba(0, 0, 0, 0.08);
   border: none;
   color: inherit;
-  font-family: var(--font-light);
+  font-family: var(--font-text);
   font-size: 12px;
+  font-weight: 600;
   padding: 5px 11px;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
 }
-#demoBanner button:hover { background: rgba(0,0,0,0.22); }
+#demoBanner button:hover { background: rgba(0, 0, 0, 0.14); }
 
-/* Settings overlay */
+/* ---------- Bottom-Sheets (Einstellungen, Nachtragen) ---------- */
+
 .overlay {
   position: fixed; inset: 0;
-  background: rgba(58,54,47,0.45);
+  background: rgba(0, 0, 0, 0.45);
   display: flex; align-items: flex-end;
   z-index: 20;
 }
@@ -283,20 +582,53 @@ main {
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  border-radius: 20px 20px 0 0;
-  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
-  max-height: 88vh;
+  border-radius: 28px 28px 0 0;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+  max-height: 90vh;
   overflow-y: auto;
+}
+
+/* Griff-Strich: zeigt, dass das Fenster von unten kommt. */
+.sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: #D0D0D0;
+  margin: 0 auto 16px;
 }
 
 .sheet-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 6px;
 }
-.sheet-head h2 { font-family: var(--font-medium); margin: 0; font-size: 18px; font-weight: normal; }
-.sheet-head .icon-btn { font-size: 22px; line-height: 1; }
+.sheet-head h2 {
+  font-family: var(--font-head);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.8px;
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.05;
+}
+.sheet-head .icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: none;
+}
+.sheet-head .icon-btn:active { background: var(--border); }
 
 .form-group {
   display: flex;
@@ -306,12 +638,12 @@ main {
 }
 
 .form-group label {
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-muted);
-  letter-spacing: 0.3px;
-  margin-top: 6px;
+  margin-top: 10px;
 }
-.form-group label:first-child { margin-top: 0; }
+.form-group label:first-child { margin-top: 6px; }
 
 .two-col {
   display: flex;
@@ -331,10 +663,10 @@ input[type="date"], input[type="number"], select {
   background: var(--surface-2);
   border: none;
   color: var(--text);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  padding: 14px 16px;
   font-size: 15px;
-  font-family: var(--font-light);
+  font-family: var(--font-text);
   width: 100%;
   /* max-width/min-width explizit statt nur width:100% -- Safaris natives
      Datumsfeld (die Tag/Monat/Jahr-Unterelemente kommen aus einem eigenen
@@ -349,18 +681,19 @@ select { appearance: none; -webkit-appearance: none; }
 input:focus, select:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
 .password-field { position: relative; }
-.password-field input { padding-right: 44px; }
+.password-field input { padding-right: 48px; }
 .password-toggle {
   position: absolute;
-  right: 4px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
   color: var(--text-muted);
   padding: 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   display: flex;
+  cursor: pointer;
 }
 .password-toggle:active { background: var(--border); }
 
@@ -368,63 +701,106 @@ textarea {
   background: var(--surface-2);
   border: none;
   color: var(--text);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  padding: 14px 16px;
   font-size: 15px;
-  font-family: var(--font-light);
+  font-family: var(--font-text);
   width: 100%;
   resize: vertical;
 }
 textarea:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
-input[type="file"] {
-  background: var(--surface-2);
-  border: none;
-  color: var(--text);
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 13px;
-  font-family: var(--font-light);
-  width: 100%;
-}
-
-.file-name {
-  font-size: 12px;
-  color: var(--text-muted);
-  word-break: break-all;
-}
-
+/* Dauer: zwei grosse graue Felder mit grossen Zahlen, dazwischen ein
+   Doppelpunkt -- die Eingabefelder selbst bleiben unverändert. */
 .duration-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.duration-row input[type="number"] { width: 70px; flex: none; text-align: center; }
-.duration-unit { font-size: 13px; color: var(--text-muted); }
+.duration-cell {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+  border-radius: var(--radius-btn);
+  padding: 10px 8px 8px;
+  text-align: center;
+}
+.duration-row input[type="number"] {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  text-align: center;
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 40px;
+  letter-spacing: -1px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.duration-row input[type="number"]:focus { outline: none; color: var(--text); }
+.duration-row input[type="number"]::placeholder { color: #C4C4C4; }
+/* Die Spinner-Pfeile stören in der grossen Zahl und sind auf dem Handy
+   ohnehin nicht bedienbar. */
+.duration-row input[type="number"]::-webkit-outer-spin-button,
+.duration-row input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.duration-row input[type="number"] { -moz-appearance: textfield; }
+.duration-unit {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.duration-sep {
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 30px;
+  flex: none;
+}
 
+/* Primärknopf über die volle Breite, darüber die sekundären nebeneinander
+   (order, damit die bestehende Reihenfolge im HTML unberührt bleibt). */
 .form-actions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .btn-primary, .btn-secondary {
-  flex: 1;
-  padding: 13px;
-  border-radius: 12px;
+  padding: 16px;
+  border-radius: var(--radius-btn);
   font-size: 15px;
-  font-family: var(--font-medium);
+  font-weight: 600;
+  font-family: var(--font-text);
   border: none;
+  cursor: pointer;
+  transition: transform 0.08s ease;
 }
-.btn-primary { background: var(--accent-primary); color: #fff; }
-.btn-secondary { background: var(--surface-2); color: var(--text); }
+.btn-primary:active, .btn-secondary:active { transform: scale(0.97); }
+.btn-primary {
+  background: #000;
+  color: #fff;
+  flex: 1 1 100%;
+  order: 2;
+}
+.btn-secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  flex: 1 1 0;
+  min-width: 0;
+  order: 1;
+  padding: 13px;
+}
 
 .test-result {
   margin-top: 10px;
   font-size: 13px;
   min-height: 18px;
 }
-.test-result.ok { color: #6B7C6E; }
-.test-result.err { color: #B5654C; }
+.test-result.ok { color: var(--ok-fg); }
+.test-result.err { color: var(--err-fg); }
 
 .hint {
   margin-top: 18px;
@@ -432,11 +808,18 @@ input[type="file"] {
   color: var(--text-muted);
   line-height: 1.5;
 }
+.hint a { color: var(--text); }
+.hint code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
 
-/* Tabellen (z.B. Wettbewerbsprogramme-Vergleich) */
+/* ---------- Tabellen ---------- */
+
 .table-block {
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   padding: 4px 0;
   overflow: hidden;
 }
@@ -444,13 +827,12 @@ input[type="file"] {
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td {
   text-align: left;
-  padding: 10px 12px;
+  padding: 11px 14px;
   white-space: nowrap;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-soft);
 }
 th {
-  font-family: var(--font-medium);
-  font-weight: normal;
+  font-weight: 600;
   color: var(--text-muted);
   font-size: 12px;
 }
@@ -464,22 +846,21 @@ tbody tr[data-clickable]:active { background: var(--surface-2); }
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-soft);
   font-size: 14px;
 }
 .detail-list li:last-child { border-bottom: none; }
 .detail-list .detail-label { color: var(--text-muted); flex: none; }
 .detail-list .detail-value { text-align: right; }
 .detail-block h3 {
-  font-family: var(--font-medium);
+  font-weight: 600;
   font-size: 13px;
   color: var(--text-muted);
-  font-weight: normal;
   margin: 18px 0 6px;
 }
 .detail-block ul.plain { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .detail-block ul.plain li { padding: 4px 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .proj-btn { transition: none; }
+  .proj-btn, .btn-primary, .btn-secondary { transition: none; }
 }
