@@ -210,10 +210,22 @@ und als Trennzeichen das Komma wählen, dann stimmen die Spalten.
 
 ### Auswertung (`dashboard/`)
 
-Erreichbar über **Auswertung** in der Navigationsleiste. Filter nach Jahr,
-Zeitraum (heute / diese Woche / dieser Monat / frei wählbar) und Projekt;
-dazu die Summe, Balken pro Projekt und pro Tag sowie die Einzelliste. Beim
-Öffnen steht der Zeitraum auf **dieser Woche**.
+Erreichbar über **Auswertung** in der Navigationsleiste. Gezeigt wird immer
+ein Zeitraum: Summe, Balken pro Tag und pro Projekt, dazu die Einzelliste.
+
+Beim Öffnen steht immer die **laufende Woche** (Mo–So) — gemerkt wird
+nichts über den Seitenaufruf hinaus. Mit den Pfeilen blättert man Woche für
+Woche vor und zurück; die Beschriftung dazwischen (`KW 47 · 16. – 22. Nov.`)
+wird ausserhalb der laufenden Woche zum Knopf zurück zu heute. Vorwärts ist
+beim laufenden Zeitraum Schluss, rückwärts beim Jahr `EARLIEST_YEAR` in
+`dashboard/js/dashboard.js` — davor gibt es keine Daten.
+
+Zwei Filter gibt es dazu:
+
+- **Diese Woche / Dieser Monat / Frei wählbar…** — bei "Dieser Monat"
+  blättern die Pfeile monatsweise. "Frei wählbar…" blendet sie aus und
+  zeigt stattdessen Von/Bis, vorbelegt mit dem zuletzt gezeigten Zeitraum.
+- **Alle Projekte** bzw. ein einzelnes Projekt.
 
 Die Tagessäulen sind nach Projekt gestapelt und tragen dessen Farbe,
 innerhalb einer Säule nach Projektnamen sortiert — so liegt dasselbe
@@ -225,14 +237,11 @@ Den Personen-Filter aus der Büro-App gibt es hier nicht (dort hielt er zwei
 Leute auseinander) — und damit auch die Spalte "Person" in der Tabelle
 nicht, sie stünde auf jeder Zeile gleich.
 
-"Heute"/"Diese Woche"/"Dieser Monat" beziehen sich immer auf das echte
-heutige Datum; weicht das vom gewählten Jahr ab, wechselt das Jahr
-automatisch mit. Umgekehrt gilt das nicht: stellt man das Jahr von Hand auf
-ein vergangenes um, während einer dieser Zeiträume aktiv ist, bleibt die
-Auswertung leer — der Zeitraum liegt dann ausserhalb des geladenen Jahres.
-Ein frei gewählter Zeitraum über einen Jahreswechsel hinweg zeigt nur den
-Teil im geladenen Jahr — das betrifft einmal im Jahr auch "Diese Woche",
-wenn der Montag noch im Vorjahr liegt.
+Eine Jahresauswahl gibt es nicht mehr: welche Jahres-CSVs geladen sein
+müssen, ergibt sich aus dem gezeigten Zeitraum. Eine Woche über den
+Jahreswechsel lädt beide Jahre. Nachgeladen wird nur, wenn sich die Jahre
+wirklich ändern — Woche für Woche durch dasselbe Jahr zu blättern kommt
+ohne eine einzige Abfrage aus.
 
 #### Soll-Vergleich
 

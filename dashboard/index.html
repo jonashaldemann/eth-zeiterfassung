@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="../icons/zeiterfassung-180.png">
 <!-- Titelschrift "apparat" aus dem Adobe-Kit, siehe ../index.html. -->
 <link rel="stylesheet" href="https://use.typekit.net/vdb2mla.css">
-<link rel="stylesheet" href="../css/style.css?v=9">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="../css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -26,15 +26,26 @@
 <main>
   <section class="filters">
     <select id="filterZeitraum">
-      <option value="">Ganzes Jahr</option>
-      <option value="heute">Heute</option>
       <option value="woche" selected>Diese Woche</option>
       <option value="monat">Dieser Monat</option>
       <option value="frei">Frei wählbar…</option>
     </select>
-    <select id="filterYear"></select>
     <select id="filterProject"></select>
   </section>
+
+  <!-- Schrittweise vor und zurück durch Wochen bzw. Monate. Die Beschriftung
+       in der Mitte ist zugleich der Weg zurück zum heutigen Zeitraum
+       (siehe renderStepper() in js/dashboard.js). -->
+  <section class="zeitraum-stepper" id="zeitraumStepper">
+    <button type="button" id="prevPeriodBtn" class="step-btn" aria-label="Zeitraum zurück">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button type="button" id="periodLabelBtn" class="period-label"></button>
+    <button type="button" id="nextPeriodBtn" class="step-btn" aria-label="Zeitraum vor">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </section>
+
   <section class="filters" id="freiRangeRow" style="display:none;">
     <input type="date" id="filterVon">
     <span class="filters-range-sep">–</span>
@@ -134,7 +145,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=9"></script>
-<script src="js/dashboard.js?v=9"></script>
+<script src="../shared/common.js?v=10"></script>
+<script src="js/dashboard.js?v=10"></script>
 </body>
 </html>

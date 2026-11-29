@@ -29,7 +29,8 @@ const PENSUM = 0.7;
 const SOLL_MIN_PRO_WOCHE = SOLL_STUNDEN_VOLLZEIT * PENSUM * 60;
 const SOLL_MIN_PRO_ARBEITSTAG = SOLL_MIN_PRO_WOCHE / 5;
 
-let allRows = []; // alle geladenen Zeilen des gewählten Jahres, ungefiltert
+let allRows = [];        // alle geladenen Zeilen, ungefiltert
+let geladeneJahre = [];  // Jahre, deren CSVs gerade in allRows liegen
 
 // ---------- CSV-Parsing (gleiche Logik wie Haupt-App) ----------
 
@@ -114,7 +115,7 @@ async function fetchCsv(filename) {
   return await res.text();
 }
 
-async function loadAllData(year) {
+async function loadAllData(jahre) {
   const statusLine = document.getElementById("statusLine");
   statusLine.textContent = "Lädt…";
   allRows = [];
@@ -124,13 +125,16 @@ async function loadAllData(year) {
     // Zu einem Jahr gehören alle Dateien, deren Name die Jahreszahl trägt;
     // Dateien ohne Jahreszahl werden immer mitgelesen und danach über die
     // Datumsspalte gefiltert.
-    const passend = alle.filter((n) => n.includes(String(year)) || !/\d{4}/.test(n));
+    const passend = alle.filter(
+      (n) => jahre.some((j) => n.includes(String(j))) || !/\d{4}/.test(n)
+    );
     const texte = await Promise.all(passend.map(fetchCsv));
     const rows = [];
     texte.forEach((t) => {
       if (t) rows.push(...parseCsvRows(t));
     });
-    allRows = rows.filter((r) => (r.date || "").startsWith(String(year)));
+    allRows = rows.filter((r) => jahre.some((j) => (r.date || "").startsWith(String(j))));
+    geladeneJahre = jahre;
 
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, "0");
@@ -164,32 +168,31 @@ function populateFilters() {
   if (bisher && projects.includes(bisher)) projectSelect.value = bisher;
 }
 
-// Erstes Jahr, für das überhaupt Zeiterfassungs-CSVs existieren -- ein
-// fester Wert statt z.B. "letzte 3 Jahre", damit ältere Jahre nicht jedes
-// Jahr aufs Neue aus der Auswahl rutschen (siehe Rückmeldung: 2023 war mit
-// einem rollenden 3-Jahres-Fenster nicht mehr wählbar).
+// Erstes Jahr, für das überhaupt Zeiterfassungs-CSVs existieren. Ein fester
+// Wert statt z.B. "letzte 3 Jahre", damit ältere Jahre nicht jedes Jahr aufs
+// Neue unerreichbar werden. Er begrenzt, wie weit man zurückblättern kann
+// (siehe darfRueckwaerts()) -- sonst klickte man sich endlos durch leere
+// Wochen.
 const EARLIEST_YEAR = 2023;
 
-function populateYearFilter() {
-  const yearSelect = document.getElementById("filterYear");
-  const currentYear = new Date().getFullYear();
-  const years = [];
-  for (let y = currentYear; y >= EARLIEST_YEAR; y--) years.push(y);
-  yearSelect.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join("");
-  yearSelect.value = String(currentYear);
-}
-
-// ---------- Zeitraum-Filter (Tag/Woche/Monat/frei, zusätzlich zum Jahr) ----------
+// ---------- Zeitraum: blättern statt auswählen ----------
 //
-// Die Jahres-CSV wird weiterhin komplett geladen (siehe loadAllData()); der
-// Zeitraum-Filter schränkt die schon geladenen Zeilen zusätzlich per
-// Datumsvergleich ein (r.date ist "YYYY-MM-DD", funktioniert darum auch als
-// simpler String-Vergleich). "Heute"/"Diese Woche"/"Dieser Monat" beziehen
-// sich immer auf das echte heutige Datum -- weicht das vom gerade gewählten
-// Jahr ab, wird das Jahr automatisch mitgewechselt (siehe onZeitraumChange()/
-// onFreiRangeChange()), sonst gäbe es scheinbar keine Treffer. Ein
-// "frei wählbar"-Zeitraum, der über einen Jahreswechsel hinausgeht, ist NICHT
-// unterstützt -- gezeigt wird dann nur der Teil im gerade geladenen Jahr.
+// Gezeigt wird immer EIN Zeitraum: eine Woche (Mo–So) oder ein Monat, mit
+// Pfeilen schrittweise vor und zurück; beim Öffnen die laufende Woche.
+// Gemerkt wird dafür nur ein "Anker" -- irgendein Tag im gezeigten Zeitraum;
+// die Grenzen rechnet ankerRange() daraus aus. Beim Umschalten zwischen
+// Woche und Monat bleibt der Anker stehen, man landet also im Monat der
+// Woche, die man gerade ansah, und nicht wieder bei heute.
+//
+// Der Zeitraum bestimmt mit, welche Jahres-CSVs geladen sein müssen (siehe
+// benoetigteJahre()/refresh()) -- anders als früher gibt es keine
+// Jahresauswahl mehr, die man danebenstellen und leer laufen lassen könnte.
+// Eine Woche über den Jahreswechsel lädt beide Jahre.
+let anker = new Date();
+// Der zuletzt gewählte Typ, um beim Wechsel auf "frei wählbar" Von/Bis mit
+// dem bis dahin gezeigten Zeitraum vorzubelegen.
+let letzterTyp = "woche";
+
 function toISODate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -206,50 +209,134 @@ function startOfWeek(d) {
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
   return monday;
 }
-function computeZeitraumRange(zeitraum) {
-  const now = new Date();
-  if (zeitraum === "heute") {
-    const iso = toISODate(now);
-    return { von: iso, bis: iso };
-  }
-  if (zeitraum === "woche") {
-    const monday = startOfWeek(now);
-    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-    return { von: toISODate(monday), bis: toISODate(sunday) };
-  }
-  if (zeitraum === "monat") {
-    const first = new Date(now.getFullYear(), now.getMonth(), 1);
-    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return { von: toISODate(first), bis: toISODate(last) };
-  }
-  return null;
+
+function periodenTyp() {
+  return document.getElementById("filterZeitraum").value;
 }
 
-// Fehlt eine explizite Zeitraum-Eingabe (Filter "ganzes Jahr", oder "frei"
-// mit nur einer gesetzten Seite), wird der Bereich auf das ganze geladene
-// Jahr ergänzt -- beim gerade laufenden Jahr nur bis heute, damit der
-// Tages-Balken (siehe groupByDay()) nicht mit leeren Balken für die Zukunft
-// endet.
-function effectiveRangeEnd(year) {
-  const currentYear = new Date().getFullYear();
-  if (Number(year) === currentYear) return toISODate(new Date());
-  return `${year}-12-31`;
+// Grenzen des Zeitraums, in dem "datum" liegt.
+function ankerRange(typ, datum) {
+  if (typ === "monat") {
+    const erster = new Date(datum.getFullYear(), datum.getMonth(), 1);
+    const letzter = new Date(datum.getFullYear(), datum.getMonth() + 1, 0);
+    return { von: toISODate(erster), bis: toISODate(letzter) };
+  }
+  const montag = startOfWeek(datum);
+  const sonntag = new Date(montag.getFullYear(), montag.getMonth(), montag.getDate() + 6);
+  return { von: toISODate(montag), bis: toISODate(sonntag) };
 }
+
 function getActiveRange() {
-  const year = document.getElementById("filterYear").value;
-  const zeitraum = document.getElementById("filterZeitraum").value;
-
-  let von = null;
-  let bis = null;
-  if (zeitraum === "frei") {
-    von = document.getElementById("filterVon").value || null;
-    bis = document.getElementById("filterBis").value || null;
-  } else if (zeitraum) {
-    const range = computeZeitraumRange(zeitraum);
-    von = range.von;
-    bis = range.bis;
+  const typ = periodenTyp();
+  if (typ === "frei") {
+    const von = document.getElementById("filterVon").value;
+    const bis = document.getElementById("filterBis").value;
+    // Nur eine Seite gesetzt -> dieser eine Tag. Gar keine (kommt nach dem
+    // Vorbelegen in onZeitraumChange() nicht mehr vor) -> die laufende Woche.
+    if (!von && !bis) return ankerRange("woche", new Date());
+    return { von: von || bis, bis: bis || von };
   }
-  return { von: von || `${year}-01-01`, bis: bis || effectiveRangeEnd(year) };
+  return ankerRange(typ, anker);
+}
+
+// ---------- Blättern ----------
+
+const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni",
+                "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONATE_KURZ = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
+                     "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
+
+// ISO-8601-Kalenderwoche: es zählt die Woche, in der der Donnerstag liegt.
+function kalenderwoche(d) {
+  const donnerstag = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  donnerstag.setDate(donnerstag.getDate() + 3 - ((donnerstag.getDay() + 6) % 7));
+  const ersterDonnerstag = new Date(donnerstag.getFullYear(), 0, 4);
+  ersterDonnerstag.setDate(ersterDonnerstag.getDate() + 3 - ((ersterDonnerstag.getDay() + 6) % 7));
+  // Durch 7 Tage teilen und runden -- das Runden fängt die Stunde ab, die
+  // bei einer Zeitumstellung zwischen den beiden Daten fehlt oder zu viel
+  // ist.
+  return 1 + Math.round((donnerstag - ersterDonnerstag) / (7 * 86400000));
+}
+
+// "Mo 23. – So 29. Nov." bzw. "November 2026". Das Jahr steht nur dabei,
+// wenn es nicht das laufende ist -- sonst nimmt es in der schmalen Zeile
+// bloss Platz weg.
+function periodenText() {
+  const typ = periodenTyp();
+  const jetzt = new Date();
+  if (typ === "monat") {
+    const jahr = anker.getFullYear();
+    return MONATE[anker.getMonth()] + (jahr === jetzt.getFullYear() ? "" : ` ${jahr}`);
+  }
+  const { von, bis } = ankerRange("woche", anker);
+  const a = parseISODate(von);
+  const b = parseISODate(bis);
+  const vonText = a.getMonth() === b.getMonth()
+    ? `${a.getDate()}.`
+    : `${a.getDate()}. ${MONATE_KURZ[a.getMonth()]}`;
+  // Das Jahr dazuschreiben, sobald eine der beiden Seiten nicht im
+  // laufenden Jahr liegt -- sonst wäre "29. Dez. – 4. Jan." nicht zu
+  // unterscheiden von derselben Woche ein Jahr später.
+  const fremdesJahr = a.getFullYear() !== jetzt.getFullYear() || b.getFullYear() !== jetzt.getFullYear();
+  const jahr = fremdesJahr ? ` ${b.getFullYear()}` : "";
+  return `KW ${kalenderwoche(a)} · ${vonText} – ${b.getDate()}. ${MONATE_KURZ[b.getMonth()]}${jahr}`;
+}
+
+// Zeigt der Stepper den Zeitraum, in dem heute liegt?
+function istAktuellerZeitraum() {
+  const { von, bis } = ankerRange(periodenTyp(), anker);
+  const heute = toISODate(new Date());
+  return heute >= von && heute <= bis;
+}
+
+// Vorwärts nur bis zum laufenden Zeitraum -- in der Zukunft steht nichts.
+function darfVorwaerts() {
+  const typ = periodenTyp();
+  return ankerRange(typ, anker).von < ankerRange(typ, new Date()).von;
+}
+// Rückwärts nur, solange der Zeitraum noch Tage enthält, für die es
+// überhaupt CSVs geben kann (siehe EARLIEST_YEAR).
+function darfRueckwaerts() {
+  return ankerRange(periodenTyp(), anker).bis > `${EARLIEST_YEAR}-01-01`;
+}
+
+function schritt(richtung) {
+  const typ = periodenTyp();
+  if (typ === "frei") return;
+  if (richtung > 0 ? !darfVorwaerts() : !darfRueckwaerts()) return;
+  if (typ === "monat") {
+    // Bewusst auf den Monatsersten und nicht auf denselben Tag im Nachbar-
+    // monat: vom 31. Januar aus gäbe es sonst keinen 31. Februar und der
+    // Schritt landete im März.
+    anker = new Date(anker.getFullYear(), anker.getMonth() + richtung, 1);
+  } else {
+    anker = new Date(anker.getFullYear(), anker.getMonth(), anker.getDate() + 7 * richtung);
+  }
+  refresh();
+}
+
+function zumHeutigenZeitraum() {
+  if (periodenTyp() === "frei" || istAktuellerZeitraum()) return;
+  anker = new Date();
+  refresh();
+}
+
+function renderStepper() {
+  const stepper = document.getElementById("zeitraumStepper");
+  const label = document.getElementById("periodLabelBtn");
+  stepper.hidden = periodenTyp() === "frei";
+  if (stepper.hidden) return;
+
+  label.textContent = periodenText();
+  // Steht man nicht im laufenden Zeitraum, wird die Beschriftung zum Knopf
+  // zurück zu heute -- dafür ist sie dann auch als Fläche zu erkennen.
+  const abweichend = !istAktuellerZeitraum();
+  label.classList.toggle("nicht-aktuell", abweichend);
+  label.title = abweichend
+    ? (periodenTyp() === "monat" ? "Zum laufenden Monat" : "Zur laufenden Woche")
+    : "";
+  document.getElementById("prevPeriodBtn").disabled = !darfRueckwaerts();
+  document.getElementById("nextPeriodBtn").disabled = !darfVorwaerts();
 }
 
 function getFilteredRows() {
@@ -263,41 +350,47 @@ function getFilteredRows() {
   });
 }
 
-// Bei "Heute"/"Diese Woche"/"Dieser Monat" (immer bezogen aufs echte
-// heutige Datum) bzw. beim "von"-Datum des freien Zeitraums: falls das
-// implizierte Jahr nicht dem gerade geladenen entspricht, das Jahr
-// mitwechseln und neu laden -- sonst zeigt der Filter scheinbar nichts an.
-function syncYearToImpliedDate(isoDate) {
-  if (!isoDate) return false;
-  const impliedYear = isoDate.slice(0, 4);
-  const yearSelect = document.getElementById("filterYear");
-  const hasOption = Array.from(yearSelect.options).some((o) => o.value === impliedYear);
-  if (hasOption && yearSelect.value !== impliedYear) {
-    yearSelect.value = impliedYear;
-    return true;
-  }
-  return false;
+// Welche Jahres-CSVs der gezeigte Zeitraum braucht. Meist genau eine; eine
+// Woche über den Jahreswechsel braucht beide. Begrenzt auf den Bereich, für
+// den es überhaupt Dateien geben kann -- ein weit gefasster freier Zeitraum
+// soll nicht Dutzende Abfragen auslösen.
+function benoetigteJahre(range) {
+  const jetzt = new Date().getFullYear();
+  const von = Math.max(Number(range.von.slice(0, 4)), EARLIEST_YEAR);
+  const bis = Math.min(Number(range.bis.slice(0, 4)), jetzt);
+  const jahre = [];
+  for (let j = von; j <= bis; j++) jahre.push(j);
+  if (jahre.length) return jahre;
+  // Der Zeitraum liegt ganz ausserhalb -- dann das nächstgelegene Jahr
+  // behalten statt grundlos auf ein anderes umzuladen; zu sehen ist
+  // ohnehin nichts.
+  return [Number(range.bis.slice(0, 4)) < EARLIEST_YEAR ? EARLIEST_YEAR : jetzt];
 }
 
 function onZeitraumChange() {
-  const zeitraum = document.getElementById("filterZeitraum").value;
-  document.getElementById("freiRangeRow").style.display = zeitraum === "frei" ? "" : "none";
+  const typ = periodenTyp();
+  const vonFeld = document.getElementById("filterVon");
+  const bisFeld = document.getElementById("filterBis");
+  document.getElementById("freiRangeRow").style.display = typ === "frei" ? "" : "none";
 
-  const range = zeitraum && zeitraum !== "frei" ? computeZeitraumRange(zeitraum) : null;
-  if (range && syncYearToImpliedDate(range.von)) {
-    refresh();
-    return;
+  if (typ === "frei") {
+    // Mit dem bisher gezeigten Zeitraum vorbelegen: man sieht beim
+    // Umschalten dieselben Zahlen und passt sie an, statt vor leeren
+    // Feldern zu stehen. Eine bereits getroffene Wahl bleibt stehen.
+    const bisher = ankerRange(letzterTyp === "frei" ? "woche" : letzterTyp, anker);
+    if (!vonFeld.value) vonFeld.value = bisher.von;
+    if (!bisFeld.value) bisFeld.value = bisher.bis;
+  } else if (letzterTyp === "frei" && vonFeld.value) {
+    // Zurück auf Woche/Monat: dort weitermachen, wo der freie Zeitraum
+    // begann, statt wieder bei heute zu landen.
+    anker = parseISODate(vonFeld.value);
   }
-  renderAll();
+  letzterTyp = typ;
+  refresh();
 }
 
 function onFreiRangeChange() {
-  const von = document.getElementById("filterVon").value;
-  if (syncYearToImpliedDate(von)) {
-    refresh();
-    return;
-  }
-  renderAll();
+  refresh();
 }
 
 // ---------- Rendering ----------
@@ -329,6 +422,7 @@ function projectColorFor(projectName) {
 
 function renderAll() {
   const rows = getFilteredRows();
+  renderStepper();
   renderSummary(rows);
   renderSoll(rows);
   renderBarChart("chartByProject", groupSum(rows, "project"), true);
@@ -528,10 +622,16 @@ function renderTable(rows) {
 
 // ---------- Init ----------
 
-async function refresh() {
-  const year = document.getElementById("filterYear").value;
-  await loadAllData(year);
-  populateFilters();
+// Neu geladen wird nur, wenn der gezeigte Zeitraum andere Jahres-CSVs
+// braucht als die schon geladenen -- Woche für Woche durch dasselbe Jahr zu
+// blättern kommt so ohne eine einzige Abfrage aus. "neuLaden" erzwingt es
+// trotzdem (Aktualisieren-Knopf, nach dem Speichern der Zugangsdaten).
+async function refresh(neuLaden = false) {
+  const jahre = benoetigteJahre(getActiveRange());
+  if (neuLaden || jahre.join() !== geladeneJahre.join()) {
+    await loadAllData(jahre);
+    populateFilters();
+  }
   renderAll();
 }
 
@@ -543,23 +643,23 @@ function init() {
   initSettingsUI({
     checkRelPath: pingRelPath,
     ensureFolderFn: () => ensureFolderPath(zeitSegments()),
-    onSaved: refresh
+    onSaved: () => refresh(true)
   });
 
-  populateYearFilter();
-  // Standardansicht ist die laufende Woche (Mo–So, siehe "selected" in
-  // index.html). Liegt der Montag noch im Vorjahr, das Jahr mitziehen --
-  // gleiche Logik wie beim Umschalten von Hand (onZeitraumChange()).
-  syncYearToImpliedDate(computeZeitraumRange("woche").von);
+  // Startpunkt ist immer die laufende Woche (Mo-So, siehe "selected" in
+  // index.html) -- nichts wird über den Seitenaufruf hinaus gemerkt.
+  anker = new Date();
 
-  document.getElementById("filterYear").addEventListener("change", refresh);
   document.getElementById("filterProject").addEventListener("change", renderAll);
   document.getElementById("filterZeitraum").addEventListener("change", onZeitraumChange);
   document.getElementById("filterVon").addEventListener("change", onFreiRangeChange);
-  document.getElementById("filterBis").addEventListener("change", renderAll);
-  document.getElementById("refreshBtn").addEventListener("click", refresh);
+  document.getElementById("filterBis").addEventListener("change", onFreiRangeChange);
+  document.getElementById("prevPeriodBtn").addEventListener("click", () => schritt(-1));
+  document.getElementById("nextPeriodBtn").addEventListener("click", () => schritt(1));
+  document.getElementById("periodLabelBtn").addEventListener("click", zumHeutigenZeitraum);
+  document.getElementById("refreshBtn").addEventListener("click", () => refresh(true));
 
-  refresh();
+  refresh(true);
 }
 
 document.addEventListener("DOMContentLoaded", init);
