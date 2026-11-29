@@ -140,8 +140,9 @@ beiden Fälle auf einen Blick zu sehen.
 
 ### 5. In der App anmelden
 
-Zahnrad-Symbol → **Benutzername** (ETH-Kürzel, z.B. `jonasha`) und
-**App-Passwort** aus Schritt 3 → "Verbindung testen" → "Speichern".
+Unten in der Navigationsleiste **Einstellungen** → **Benutzername**
+(ETH-Kürzel, z.B. `jonasha`) und **App-Passwort** aus Schritt 3 →
+"Verbindung testen" → "Speichern".
 
 Beim ersten Speichern wird der Demomodus verlassen und die Seite neu
 geladen; die Beispieldaten sind danach weg.
@@ -201,15 +202,24 @@ und als Trennzeichen das Komma wählen, dann stimmen die Spalten.
 - In der "Heute"-Liste lässt sich jeder Eintrag über das Stift-Symbol (✎)
   bearbeiten: Dauer und Kommentar anpassen (überschreibt die bisherige
   Summe) oder über "Löschen" ganz entfernen.
+- Unten liegt die **Navigationsleiste** mit den drei Bereichen: Erfassen,
+  Auswertung, Einstellungen.
 - Alles läuft lokal im Browser (localStorage), auch offline. Nicht
   synchronisierte Einträge werden nachgeliefert, sobald Netz da ist (Retry
   alle 30 s, sofort beim `online`-Ereignis).
 
 ### Auswertung (`dashboard/`)
 
-Erreichbar über das Balken-Symbol oben rechts. Filter nach Jahr, Zeitraum
-(heute / diese Woche / dieser Monat / frei wählbar) und Projekt; dazu die
-Summe, Balken pro Projekt und pro Tag sowie die Einzelliste.
+Erreichbar über **Auswertung** in der Navigationsleiste. Filter nach Jahr,
+Zeitraum (heute / diese Woche / dieser Monat / frei wählbar) und Projekt;
+dazu die Summe, Balken pro Projekt und pro Tag sowie die Einzelliste. Beim
+Öffnen steht der Zeitraum auf **dieser Woche**.
+
+Die Tagessäulen sind nach Projekt gestapelt und tragen dessen Farbe,
+innerhalb einer Säule nach Projektnamen sortiert — so liegt dasselbe
+Projekt an jedem Tag an derselben Stelle im Stapel. Datum, Tagessumme und
+die Aufteilung stehen im `title` der Säule (am Rechner beim Darüberfahren;
+auf dem Handy zeigen Browser das in der Regel nicht an).
 
 Den Personen-Filter aus der Büro-App gibt es hier nicht (dort hielt er zwei
 Leute auseinander) — und damit auch die Spalte "Person" in der Tabelle
@@ -217,8 +227,34 @@ nicht, sie stünde auf jeder Zeile gleich.
 
 "Heute"/"Diese Woche"/"Dieser Monat" beziehen sich immer auf das echte
 heutige Datum; weicht das vom gewählten Jahr ab, wechselt das Jahr
-automatisch mit. Ein frei gewählter Zeitraum über einen Jahreswechsel hinweg
-zeigt nur den Teil im geladenen Jahr.
+automatisch mit. Umgekehrt gilt das nicht: stellt man das Jahr von Hand auf
+ein vergangenes um, während einer dieser Zeiträume aktiv ist, bleibt die
+Auswertung leer — der Zeitraum liegt dann ausserhalb des geladenen Jahres.
+Ein frei gewählter Zeitraum über einen Jahreswechsel hinweg zeigt nur den
+Teil im geladenen Jahr — das betrifft einmal im Jahr auch "Diese Woche",
+wenn der Montag noch im Vorjahr liegt.
+
+#### Soll-Vergleich
+
+Unter der Summe steht, wie viel im gewählten Zeitraum nach Pensum zu
+erwarten wäre: **41 h Vollzeit-Woche × 70 %**, verteilt auf fünf
+Arbeitstage (Mo–Fr). Beide Werte stehen als `SOLL_STUNDEN_VOLLZEIT` und
+`PENSUM` oben in `dashboard/js/dashboard.js` — wer ein anderes Pensum hat,
+ändert sie dort; in der App einstellbar sind sie nicht.
+
+Läuft der Zeitraum noch (z.B. mitten in der Woche), wird mit dem Soll **bis
+und mit heute** verglichen, nicht mit dem ganzen Zeitraum — sonst stünde man
+am Dienstag immer tief im Minus. Der Strich im Balken markiert diesen Stand.
+Ist der Zeitraum vorbei, zählt das volle Soll.
+
+Das ist bewusst nur eine Orientierung:
+
+- **Feiertage, Ferien und Absenzen kennt die App nicht.** In solchen Wochen
+  liegt das Soll entsprechend zu hoch.
+- Es wird **nichts aufsummiert und nichts gespeichert** — es gibt keine
+  Gleitzeit-Abrechnung und keinen Saldo über mehrere Wochen.
+- Mit aktivem **Projektfilter** verschwindet der Vergleich: das Soll gilt
+  für die ganze Arbeitszeit, nicht für ein einzelnes Projekt.
 
 Datenquelle sind die Jahres-CSVs im Ordner: er wird per `PROPFIND`
 aufgelistet, alle `.csv` darin werden zusammengeführt.

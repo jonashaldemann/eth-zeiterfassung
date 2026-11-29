@@ -19,6 +19,16 @@ const PROJECT_COLOR_PALETTE = [
   { brillant: "#464646", tonal: "#E5E5E5", text: "#464646" }  // Grau
 ];
 
+// Soll gemäss Pensum: 41 h Vollzeit-Woche x 70 % = 28,7 h, verteilt auf
+// fünf Arbeitstage (Mo–Fr). Das ist nur eine Orientierung -- es gibt keine
+// Gleitzeit-Abrechnung, Plus-/Minusstunden werden darum nirgends
+// aufsummiert oder gespeichert. Feiertage und Ferien kennt die App nicht,
+// in solchen Wochen liegt das Soll entsprechend zu hoch.
+const SOLL_STUNDEN_VOLLZEIT = 41;
+const PENSUM = 0.7;
+const SOLL_MIN_PRO_WOCHE = SOLL_STUNDEN_VOLLZEIT * PENSUM * 60;
+const SOLL_MIN_PRO_ARBEITSTAG = SOLL_MIN_PRO_WOCHE / 5;
+
 let allRows = []; // alle geladenen Zeilen des gewählten Jahres, ungefiltert
 
 // ---------- CSV-Parsing (gleiche Logik wie Haupt-App) ----------
@@ -320,6 +330,7 @@ function projectColorFor(projectName) {
 function renderAll() {
   const rows = getFilteredRows();
   renderSummary(rows);
+  renderSoll(rows);
   renderBarChart("chartByProject", groupSum(rows, "project"), true);
   renderDayBarChart("chartByDay", groupByDay(rows, getActiveRange()));
   renderTable(rows);
@@ -344,16 +355,28 @@ function groupSum(rows, field) {
 // Rendern stillschweigend übersprungen zu werden -- sonst würden z.B. Montag
 // und Mittwoch direkt nebeneinander erscheinen, wenn am Dienstag nichts
 // erfasst wurde.
+//
+// Pro Tag zusätzlich die Aufteilung nach Projekt (parts), damit die Säulen
+// nach Projektfarbe gestapelt werden können. Die Teile sind nach
+// Projektname sortiert, damit dasselbe Projekt an allen Tagen an derselben
+// Stelle im Stapel liegt -- nach Dauer sortiert würde die Reihenfolge von
+// Tag zu Tag springen und der Vergleich fiele schwer.
 function groupByDay(rows, range) {
   const map = {};
   rows.forEach((r) => {
-    map[r.date] = (map[r.date] || 0) + r.durationMin;
+    const tag = map[r.date] || (map[r.date] = {});
+    const name = r.project || "–";
+    tag[name] = (tag[name] || 0) + r.durationMin;
   });
   const result = [];
   const end = parseISODate(range.bis);
   for (let d = parseISODate(range.von); d <= end; d.setDate(d.getDate() + 1)) {
     const iso = toISODate(d);
-    result.push({ date: iso, minutes: map[iso] || 0 });
+    const parts = Object.entries(map[iso] || {})
+      .map(([project, minutes]) => ({ project, minutes }))
+      .sort((a, b) => a.project.localeCompare(b.project, "de"));
+    const minutes = parts.reduce((sum, p) => sum + p.minutes, 0);
+    result.push({ date: iso, minutes, parts });
   }
   return result;
 }
@@ -363,6 +386,65 @@ function renderSummary(rows) {
   document.getElementById("summaryTotal").textContent = formatHM(totalMin);
   const wort = rows.length === 1 ? "Eintrag" : "Einträge";
   document.getElementById("summarySub").textContent = `${rows.length} ${wort} im aktuellen Filter`;
+}
+
+// ---------- Soll-Vergleich ----------
+
+// Anzahl Arbeitstage (Mo–Fr) von "von" bis und mit "bis", beides ISO-Daten.
+function countWorkdays(von, bis) {
+  if (von > bis) return 0;
+  let n = 0;
+  const end = parseISODate(bis);
+  for (let d = parseISODate(von); d <= end; d.setDate(d.getDate() + 1)) {
+    const wt = d.getDay();
+    if (wt !== 0 && wt !== 6) n++;
+  }
+  return n;
+}
+
+function formatStundenDezimal(min) {
+  return (min / 60).toFixed(1).replace(".", ",") + " h";
+}
+
+// Verglichen wird mit dem Soll BIS UND MIT HEUTE, nicht mit dem ganzen
+// Zeitraum -- sonst stünde man am Dienstag immer weit im Minus, obwohl man
+// im Plan liegt. Der heutige Tag zählt voll als fällig; morgens liegt man
+// darum leicht darunter, das ist für eine grobe Orientierung in Kauf
+// genommen. Mit Projektfilter wird kein Soll gezeigt: das Soll gilt für die
+// ganze Arbeitszeit, nicht für ein einzelnes Projekt.
+function renderSoll(rows) {
+  const el = document.getElementById("sollInfo");
+  if (document.getElementById("filterProject").value) {
+    el.hidden = true;
+    return;
+  }
+  const { von, bis } = getActiveRange();
+  const heute = toISODate(new Date());
+  const sollGesamt = countWorkdays(von, bis) * SOLL_MIN_PRO_ARBEITSTAG;
+  if (sollGesamt <= 0) {
+    el.hidden = true;
+    return;
+  }
+  const sollBisHeute = countWorkdays(von, bis < heute ? bis : heute) * SOLL_MIN_PRO_ARBEITSTAG;
+  const ist = rows.reduce((sum, r) => sum + r.durationMin, 0);
+  const laeuftNoch = bis > heute;
+  const vergleich = laeuftNoch ? sollBisHeute : sollGesamt;
+  const diff = ist - vergleich;
+  const vorzeichen = diff > 0 ? "+" : diff < 0 ? "−" : "±";
+  const fortschritt = Math.min(100, (ist / sollGesamt) * 100);
+  const marke = Math.min(100, (vergleich / sollGesamt) * 100);
+
+  el.innerHTML = `
+    <div class="soll-row">
+      <span class="soll-label">Soll ${formatStundenDezimal(sollGesamt)}${laeuftNoch ? ` · bis heute ${formatStundenDezimal(sollBisHeute)}` : ""}</span>
+      <span class="soll-diff ${diff < 0 ? "unter" : "ueber"}">${vorzeichen}${formatStundenDezimal(Math.abs(diff))}</span>
+    </div>
+    <div class="soll-track" title="Ist ${formatStundenDezimal(ist)} von ${formatStundenDezimal(sollGesamt)}">
+      <span class="soll-fill" style="width:${fortschritt}%"></span>
+      ${laeuftNoch ? `<span class="soll-marke" style="left:${marke}%"></span>` : ""}
+    </div>
+    <div class="soll-hint">Pensum ${Math.round(PENSUM * 100)} % von ${SOLL_STUNDEN_VOLLZEIT} h · nur zur Orientierung</div>`;
+  el.hidden = false;
 }
 
 function renderBarChart(containerId, grouped, colorByProject) {
@@ -405,13 +487,22 @@ function renderDayBarChart(containerId, grouped) {
   }
   const max = Math.max(...grouped.map((g) => g.minutes), 1);
   container.style.gap = grouped.length > 120 ? "1px" : grouped.length > 40 ? "2px" : "3px";
+  // Fugen zwischen den gestapelten Teilen nur, solange die Säulen breit
+  // genug sind -- bei einem ganzen Jahr würden sie die Farben überdecken.
+  container.classList.toggle("vbar-dicht", grouped.length > 40);
   container.innerHTML = grouped
     .map((g) => {
       const hasEntry = g.minutes > 0;
       const pct = hasEntry ? Math.max(4, Math.round((g.minutes / max) * 100)) : 0;
-      const title = `${g.date}: ${hasEntry ? formatHM(g.minutes) : "keine Einträge"}`;
-      const cls = hasEntry ? "vbar" : "vbar vbar-empty";
-      return `<div class="${cls}" style="height:${pct}%" title="${escapeHtml(title)}"></div>`;
+      const detail = g.parts.map((p) => `${p.project} ${formatHM(p.minutes)}`).join(", ");
+      const title = `${g.date}: ${hasEntry ? `${formatHM(g.minutes)} (${detail})` : "keine Einträge"}`;
+      if (!hasEntry) {
+        return `<div class="vbar vbar-empty" style="height:0%" title="${escapeHtml(title)}"></div>`;
+      }
+      const segmente = g.parts
+        .map((p) => `<span class="vbar-seg" style="flex:${p.minutes} 1 0;background:${projectColorFor(p.project)}"></span>`)
+        .join("");
+      return `<div class="vbar" style="height:${pct}%" title="${escapeHtml(title)}">${segmente}</div>`;
     })
     .join("");
 }
@@ -456,6 +547,10 @@ function init() {
   });
 
   populateYearFilter();
+  // Standardansicht ist die laufende Woche (Mo–So, siehe "selected" in
+  // index.html). Liegt der Montag noch im Vorjahr, das Jahr mitziehen --
+  // gleiche Logik wie beim Umschalten von Hand (onZeitraumChange()).
+  syncYearToImpliedDate(computeZeitraumRange("woche").von);
 
   document.getElementById("filterYear").addEventListener("change", refresh);
   document.getElementById("filterProject").addEventListener("change", renderAll);

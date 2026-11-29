@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="../icons/zeiterfassung-180.png">
 <!-- Titelschrift "apparat" aus dem Adobe-Kit, siehe ../index.html. -->
 <link rel="stylesheet" href="https://use.typekit.net/vdb2mla.css">
-<link rel="stylesheet" href="../css/style.css?v=8">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="../css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
     <select id="filterZeitraum">
       <option value="">Ganzes Jahr</option>
       <option value="heute">Heute</option>
-      <option value="woche">Diese Woche</option>
+      <option value="woche" selected>Diese Woche</option>
       <option value="monat">Dieser Monat</option>
       <option value="frei">Frei wählbar…</option>
     </select>
@@ -46,6 +46,8 @@
   <section class="summary-card">
     <div class="summary-sub" id="summarySub">&nbsp;</div>
     <div class="summary-total" id="summaryTotal">–</div>
+    <!-- Vergleich mit dem Pensum-Soll, gefüllt von renderSoll() -->
+    <div class="soll" id="sollInfo" hidden></div>
   </section>
 
   <section class="chart-block">
@@ -132,7 +134,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=8"></script>
-<script src="js/dashboard.js?v=8"></script>
+<script src="../shared/common.js?v=9"></script>
+<script src="js/dashboard.js?v=9"></script>
 </body>
 </html>

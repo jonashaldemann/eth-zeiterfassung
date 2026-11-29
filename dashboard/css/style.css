@@ -176,17 +176,80 @@ main, .topbar, .tabbar-inner {
    nötig, auch nicht bei einem ganzen Jahr mit bis zu 366 Balken.
    max-width begrenzt die Breite bei wenigen Tagen (Woche/Monat), damit die
    Balken dort nicht unnötig breit gezogen werden.
-   Die Säulen sind bewusst einfarbig schwarz: renderDayBarChart() summiert
-   pro Tag und kennt die Aufteilung nach Projekt nicht. */
+   Jede Säule ist nach Projekt gestapelt (unten beginnend, Reihenfolge nach
+   Projektname, siehe groupByDay()); die Farben kommen inline aus
+   projectColorFor(). */
 .vbar {
   flex: 1 1 0;
   min-width: 0;
   max-width: 26px;
   min-height: 3px;
   border-radius: 5px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  overflow: hidden;
+}
+.vbar-seg {
+  min-height: 2px;
+  border-radius: 3px;
+}
+.vbar-dicht .vbar { gap: 0; border-radius: 2px; }
+.vbar-dicht .vbar-seg { border-radius: 0; }
+.vbar-empty { background: #EDEDED; }
+
+/* ---------- Soll-Vergleich ---------- */
+
+.soll { margin-top: 14px; }
+.soll-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.soll-label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+/* Bewusst kein Rot: unter dem Soll zu liegen ist hier keine Fehlermeldung,
+   sondern nur eine Orientierung. */
+.soll-diff {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.soll-diff.ueber { background: var(--ok-bg); color: var(--ok-fg); }
+.soll-diff.unter { background: #FEF2DE; color: #9A5C00; }
+.soll-track {
+  position: relative;
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: var(--line-soft);
+}
+.soll-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  border-radius: 4px;
   background: #000;
 }
-.vbar-empty { background: #EDEDED; }
+/* Strich an der Stelle, die bis heute erreicht sein sollte. */
+.soll-marke {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-muted);
+  border-radius: 1px;
+}
+.soll-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
 
 /* ---------- Einträge ---------- */
 
