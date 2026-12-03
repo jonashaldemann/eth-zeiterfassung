@@ -14,9 +14,16 @@
 const LS_KEYS = {
   current: LS_PREFIX + "current",
   entries: LS_PREFIX + "entries",              // alle lokal bekannten Einträge (für "Heute")
-  dirtyBuckets: LS_PREFIX + "dirty_buckets",   // "Datum|Projekt"-Kombis, die noch synchronisiert werden müssen
-  comments: LS_PREFIX + "comments"             // Kommentare pro "Datum|Projekt"
+  dirtyBuckets: LS_PREFIX + "dirty_buckets"    // "Datum|Projekt"-Kombis, die noch synchronisiert werden müssen
 };
+
+// Kommentare ("was habe ich gemacht?") gibt es nicht mehr. Die CSV-Spalte
+// bleibt trotzdem bestehen und ein bereits darin stehender Text bleibt
+// unangetastet (siehe trySync()) -- bestehende Dateien sollen lesbar bleiben
+// und nicht beim nächsten Sync stillschweigend ausgeräumt werden. Nur der
+// lokale Schlüssel wird einmalig entfernt, damit kein toter Ballast auf dem
+// gemeinsamen Origin liegen bleibt (siehe LS_PREFIX in shared/common.js).
+localStorage.removeItem(LS_PREFIX + "comments");
 
 // Zielordner innerhalb der persönlichen Nextcloud-Dateien (siehe
 // DATA_FOLDER_PATH in shared/common.js). Wird bei Bedarf angelegt.
@@ -63,7 +70,6 @@ function stringHash(s) {
 let current = loadJSON(LS_KEYS.current, null);       // { action: 'Neubau Werkhof'|'STOP', start: ISOString }
 let entries = loadJSON(LS_KEYS.entries, []);          // { id, date, start, end, durationSec, projectId }
 let dirtyBuckets = loadJSON(LS_KEYS.dirtyBuckets, []); // ["2026-08-13|Neubau Werkhof", ...] -- Projektname, siehe Kommentar bei projectColor()
-let comments = loadJSON(LS_KEYS.comments, {});         // { "2026-08-13|Neubau Werkhof": "Kommentartext" }
 
 let timerHandle = null;
 
@@ -73,7 +79,6 @@ function saveState() {
   saveJSON(LS_KEYS.current, current);
   saveJSON(LS_KEYS.entries, entries);
   saveJSON(LS_KEYS.dirtyBuckets, dirtyBuckets);
-  saveJSON(LS_KEYS.comments, comments);
 }
 function formatTime(d) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -274,7 +279,6 @@ function renderToday() {
 
   list.innerHTML = projectIds
     .map((id) => {
-      const commentVal = comments[bucketKey(today, id)] || "";
       const name = projectLabel(id);
       // Die Projektfarbe wird nur noch als Balken links gezeigt (CSS:
       // .today-list li::before), der Name steht schwarz -- farbige Schrift
@@ -289,23 +293,19 @@ function renderToday() {
                     aria-label="Bearbeiten" title="Bearbeiten">✎</button>
           </span>
         </div>
-        <input type="text" class="comment-input" data-project-id="${escapeHtml(id)}"
-               placeholder="Kommentar: was hast du gemacht?" value="${escapeHtml(commentVal)}">
       </li>`;
     })
     .join("");
 
-  list.querySelectorAll(".comment-input").forEach((input) => {
-    input.addEventListener("change", onCommentChange);
-  });
   list.querySelectorAll(".today-edit-btn").forEach((btn) => {
     btn.addEventListener("click", () => openEditEntry(today, btn.dataset.projectId));
   });
 }
 
-// Wird jede Sekunde aufgerufen -> nur Zeitanzeige aktualisieren, damit
-// Kommentarfelder beim Tippen nicht durch renderToday() neu aufgebaut
-// (und damit der Fokus verloren) werden.
+// Wird jede Sekunde aufgerufen -> nur die Zeitanzeige aktualisieren, statt
+// die Liste jedesmal neu aufzubauen: ein Neuaufbau im Sekundentakt kostet
+// nicht nur unnötig Arbeit, er risse auch gerade angetippte Knöpfe unter dem
+// Finger weg.
 function updateTodayTimes() {
   const today = formatDate(new Date());
   const totals = computeTodayTotals(today);
@@ -326,16 +326,6 @@ function updateTodayTimes() {
     const timeEl = li.querySelector('[data-role="time"]');
     if (timeEl) timeEl.textContent = formatHM(totals[li.dataset.projectId] || 0);
   });
-}
-
-function onCommentChange(e) {
-  const projectId = e.target.dataset.projectId;
-  const today = formatDate(new Date());
-  const key = bucketKey(today, projectId);
-  comments[key] = e.target.value.replace(/[\r\n]+/g, " ").trim();
-  markDirty(key); // auch reine Kommentaränderungen ohne neue Zeit müssen synchronisiert werden
-  saveState();
-  trySync();
 }
 
 // Die Statusplakette oben rechts. Die drei Zustände, die der Text schon
@@ -384,6 +374,9 @@ function renderSyncLine() {
 // mehrfach vergeben sein, z.B. für mehrere interne Kategorien, und wäre
 // deshalb keine eindeutige ID). Die Spalte bleibt trotzdem bestehen, um das
 // CSV-Format nicht zu ändern.
+// Dasselbe gilt für "Kommentar": die App schreibt keine mehr, die Spalte
+// bleibt aber im Format und ein bestehender Text in ihr unberührt (siehe
+// trySync()) -- ältere Dateien sollen weiter lesbar sein.
 const CSV_HEADER = "Datum,Projekt,Dauer_Min,Kommentar,Person,ProjektID";
 
 function csvField(v) {
@@ -481,7 +474,6 @@ function openManualEntry() {
 
   document.getElementById("manualHours").value = "";
   document.getElementById("manualMinutes").value = "";
-  document.getElementById("manualComment").value = "";
   document.getElementById("manualResult").textContent = "";
 
   document.getElementById("manualTitle").textContent = "Zeit nachtragen";
@@ -492,8 +484,8 @@ function openManualEntry() {
 
 // Öffnet denselben Dialog im Bearbeiten-Modus für einen bereits in der
 // "Heute"-Liste gezeigten Eintrag (Datum+Projekt): Datum/Projekt sind fix
-// (nur für heute aufrufbar), Dauer/Kommentar sind mit der aktuellen Summe
-// vorbefüllt und überschreiben beim Speichern die bisherigen Einträge
+// (nur für heute aufrufbar), die Dauer ist mit der aktuellen Summe
+// vorbefüllt und überschreibt beim Speichern die bisherigen Einträge
 // dieses Buckets, statt eine weitere Zeit hinzuzuzählen.
 function openEditEntry(date, projectId) {
   editingBucket = { date, projectId };
@@ -511,7 +503,6 @@ function openEditEntry(date, projectId) {
   const totalSec = sumDurationSec(date, projectId);
   document.getElementById("manualHours").value = Math.floor(totalSec / 3600) || "";
   document.getElementById("manualMinutes").value = Math.round((totalSec % 3600) / 60) || "";
-  document.getElementById("manualComment").value = comments[bucketKey(date, projectId)] || "";
   document.getElementById("manualResult").textContent = "";
 
   document.getElementById("manualTitle").textContent = "Zeit bearbeiten";
@@ -528,7 +519,6 @@ function closeManualEntry() {
 function deleteBucketEntries(date, projectId) {
   entries = entries.filter((e) => !(e.date === date && e.projectId === projectId));
   const key = bucketKey(date, projectId);
-  delete comments[key];
   markDirty(key);
   saveState();
   render();
@@ -549,7 +539,6 @@ function saveManualEntry() {
   const projectId = document.getElementById("manualProject").value;
   const hours = parseInt(document.getElementById("manualHours").value, 10) || 0;
   const minutes = parseInt(document.getElementById("manualMinutes").value, 10) || 0;
-  const commentText = document.getElementById("manualComment").value.trim();
 
   if (!date) {
     resultEl.textContent = "Bitte ein Datum wählen.";
@@ -577,16 +566,159 @@ function saveManualEntry() {
   const entry = { id: uid(), date, start: "", end: "", durationSec, projectId };
   entries.push(entry);
 
-  const key = bucketKey(date, projectId);
-  if (editingBucket) {
-    if (commentText) comments[key] = commentText;
-    else delete comments[key];
-  } else if (commentText) {
-    comments[key] = comments[key] ? `${comments[key]}; ${commentText}` : commentText;
-  }
-  markDirty(key);
+  markDirty(bucketKey(date, projectId));
   saveState();
   closeManualEntry();
+  render();
+  trySync();
+}
+
+// ---------- Rückwirkend wechseln ----------
+//
+// Der häufigste Fehler im Alltag ist nicht das Vergessen, sondern die
+// Unterbrechung: man sitzt eine halbe Stunde in einer Besprechung, und der
+// Zähler läuft die ganze Zeit munter auf dem Projekt von vorhin weiter.
+// Hier lässt sich der Wechsel nachträglich auf den Zeitpunkt legen, an dem
+// er tatsächlich stattgefunden hat -- die bereits gezählte Zeit wird dem
+// laufenden Projekt abgezogen und dem neuen gutgeschrieben, der Zähler läuft
+// dort nahtlos weiter (startet also bei 30 min und nicht bei 0).
+//
+// Weiter zurück als bis zum Start des laufenden Zählers geht es bewusst
+// NICHT: alles davor steckt in bereits abgeschlossenen Einträgen, und die
+// rückwirkend aufzutrennen wäre ein Umbuchen von Hand -- dafür gibt es
+// "Nachtragen" und das Stift-Symbol in der "Heute"-Liste. Die Vorschau sagt
+// es, statt die Eingabe stillschweigend zu kürzen.
+
+let rueckZiel = null; // Projektname, "STOP" (Pause) oder null = noch nichts gewählt
+
+function rueckDauerMin() {
+  const h = parseInt(document.getElementById("rueckStunden").value, 10) || 0;
+  const m = parseInt(document.getElementById("rueckMinuten").value, 10) || 0;
+  return h * 60 + m;
+}
+
+// Zeitpunkt, auf den der Wechsel gelegt wird. "geklemmt" heisst: die
+// eingegebene Dauer reicht weiter zurück als der laufende Zähler, es wird
+// nur bis zu dessen Start korrigiert (siehe oben).
+function rueckUmschaltpunkt() {
+  const roh = Date.now() - rueckDauerMin() * 60000;
+  if (!current) return { zeit: new Date(roh), geklemmt: false };
+  const start = new Date(current.start).getTime();
+  return { zeit: new Date(Math.max(roh, start)), geklemmt: roh < start };
+}
+
+// Was sich nicht anwenden lässt, soll man auch nicht antippen können --
+// die Vorschau nennt jeweils den Grund.
+function rueckAnwendbar() {
+  if (rueckDauerMin() <= 0 || !rueckZiel) return false;
+  if (!current && rueckZiel === "STOP") return false;      // nichts zu stoppen
+  if (current && rueckZiel === current.action) return false; // läuft schon
+  return true;
+}
+
+function openRueckwirkend() {
+  rueckZiel = null;
+  document.getElementById("rueckStunden").value = "";
+  document.getElementById("rueckMinuten").value = "15";
+  renderRueckZiele();
+  markRueckChips();
+  renderRueckVorschau();
+  document.getElementById("rueckOverlay").classList.remove("hidden");
+}
+
+function closeRueckwirkend() {
+  document.getElementById("rueckOverlay").classList.add("hidden");
+  rueckZiel = null;
+}
+
+function setRueckDauer(minuten) {
+  document.getElementById("rueckStunden").value = Math.floor(minuten / 60) || "";
+  document.getElementById("rueckMinuten").value = minuten % 60;
+  markRueckChips();
+  renderRueckVorschau();
+}
+
+function markRueckChips() {
+  const total = rueckDauerMin();
+  document.querySelectorAll("#rueckChips .chip").forEach((chip) => {
+    chip.classList.toggle("selected", Number(chip.dataset.min) === total);
+  });
+}
+
+function renderRueckZiele() {
+  const box = document.getElementById("rueckZiele");
+  const kacheln = projectList.map((p) => {
+    const farbe = projectColor(p.name) || PROJECT_COLOR_PALETTE[0];
+    return `<button type="button" class="pick-btn" data-ziel="${escapeHtml(p.name)}"
+            style="${colorVars(farbe)}">${escapeHtml(p.name)}</button>`;
+  });
+  // "Pause" ist hier kein Projekt, sondern der Fall "ich habe in der Zeit gar
+  // nicht gearbeitet": die Zeit wird abgezogen und der Zähler bleibt stehen.
+  kacheln.push('<button type="button" class="pick-btn pause" data-ziel="STOP">Pause — Zähler stoppen</button>');
+  box.innerHTML = kacheln.join("");
+
+  box.querySelectorAll(".pick-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      rueckZiel = btn.dataset.ziel;
+      box.querySelectorAll(".pick-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+      renderRueckVorschau();
+    });
+  });
+}
+
+// Die Vorschau ist der eigentliche Schutz vor Fehlbuchungen: sie sagt in
+// Worten, was das Übernehmen bewirkt -- ab wann was läuft und wieviel dem
+// bisherigen Projekt abgezogen wird.
+function renderRueckVorschau() {
+  const el = document.getElementById("rueckVorschau");
+  const zeilen = [];
+  const { zeit, geklemmt } = rueckUmschaltpunkt();
+  const abSek = Math.max(0, Math.round((Date.now() - zeit.getTime()) / 1000));
+  const ab = `${pad(zeit.getHours())}:${pad(zeit.getMinutes())}`;
+
+  if (rueckDauerMin() <= 0) {
+    zeilen.push("Wie lange läuft das schon? Dauer oben wählen.");
+  } else if (!rueckZiel) {
+    zeilen.push("Was lief seither? Unten auswählen.");
+  } else if (current && rueckZiel === current.action) {
+    zeilen.push(`${projectLabel(current.action)} läuft bereits — das würde nichts ändern.`);
+  } else if (!current && rueckZiel === "STOP") {
+    zeilen.push("Gerade läuft nichts — da ist auch nichts zu stoppen.");
+  } else {
+    zeilen.push(
+      rueckZiel === "STOP"
+        ? `Der Zähler stoppt rückwirkend um ${ab} Uhr.`
+        : `Ab ${ab} Uhr läuft ${projectLabel(rueckZiel)} — der Zähler startet bei ${formatHM(abSek)}.`
+    );
+    if (current) {
+      const heute = computeTodayTotals(formatDate(new Date()));
+      const rest = Math.max(0, (heute[current.action] || 0) - abSek);
+      zeilen.push(`${projectLabel(current.action)}: −${formatHM(abSek)}, heute dann ${formatHM(rest)}.`);
+      if (geklemmt) zeilen.push(`Weiter zurück geht es nicht — der Zähler läuft selbst erst seit ${ab} Uhr.`);
+    } else {
+      zeilen.push("Gerade läuft nichts, es wird also nichts abgezogen.");
+    }
+  }
+
+  el.innerHTML = zeilen.map(escapeHtml).join("<br>");
+  document.getElementById("rueckSaveBtn").disabled = !rueckAnwendbar();
+}
+
+// Uhrzeit und Dauer in der Vorschau wandern, solange der Dialog offen steht
+// -- mitlaufen lassen, sonst steht dort nach fünf Minuten etwas Falsches.
+function tickRueckVorschau() {
+  if (!document.getElementById("rueckOverlay").classList.contains("hidden")) renderRueckVorschau();
+}
+
+function saveRueckwirkend() {
+  if (!rueckAnwendbar()) return;
+  const { zeit } = rueckUmschaltpunkt();
+  // Genau wie ein Knopfdruck, nur mit einem Zeitpunkt in der Vergangenheit:
+  // laufende Sitzung dort beenden, neue dort beginnen lassen.
+  closeCurrentSession(zeit);
+  current = rueckZiel === "STOP" ? null : { action: rueckZiel, start: zeit.toISOString() };
+  saveState();
+  closeRueckwirkend();
   render();
   trySync();
 }
@@ -608,11 +740,26 @@ function ensureFolder() {
 
 let syncing = false;
 let syncFehler = null; // Grund des letzten Fehlschlags, für die Statuszeile
+// Zählt geglückte Schreibvorgänge. Nur dafür da, dass das Einlesen vom
+// Server merkt, wenn ihm während seiner eigenen Abfrage ein Sync
+// dazwischengekommen ist -- siehe ladeHeuteVomServer().
+let syncLauf = 0;
 // Wie bei der Projektliste: bei dauerhaftem Fehlschlag Wartezeit verdoppeln
 // statt unbegrenzt alle 30s weiterzuprobieren (siehe rueckzug() in
 // shared/common.js). Nicht synchronisierte Einträge bleiben derweil lokal
 // liegen und gehen nicht verloren.
 const syncRueckzug = rueckzug(30, 900); // 30 s, verdoppelnd bis 15 min
+
+// Liest die Jahres-CSV. null heisst: die Datei gibt es noch nicht (404) --
+// das ist kein Fehler, sondern der Zustand vor dem allerersten Eintrag.
+async function leseJahresCsv() {
+  const res = await proxyFetch(davFileRelativePath(), { method: "GET", headers: authHeader() });
+  if (res.status === 200) return await res.text();
+  if (res.status === 404) return null;
+  if (res.status === 429) throw new Error("Zu viele Anfragen (429) – Nextcloud bremst ab");
+  if (res.status === 401) throw new Error("Zugangsdaten abgelehnt (401)");
+  throw new Error(`Lesen fehlgeschlagen (${res.status})`);
+}
 
 async function trySync() {
   if (syncing) return;
@@ -626,21 +773,8 @@ async function trySync() {
     await ensureFolder();
 
     const relPath = davFileRelativePath();
-    let existingText = "";
-    const getRes = await proxyFetch(relPath, { method: "GET", headers: authHeader() });
-    if (getRes.status === 200) {
-      existingText = await getRes.text();
-    } else if (getRes.status === 404) {
-      existingText = CSV_HEADER + "\n";
-    } else if (getRes.status === 429) {
-      throw new Error("Zu viele Anfragen (429) – Nextcloud bremst ab");
-    } else if (getRes.status === 401) {
-      throw new Error("Zugangsdaten abgelehnt (401)");
-    } else {
-      throw new Error(`Lesen fehlgeschlagen (${getRes.status})`);
-    }
-
-    const rows = parseCsvRows(existingText);
+    const existingText = await leseJahresCsv();
+    const rows = existingText === null ? [] : parseCsvRows(existingText);
     const person = personName();
     const keysToSync = [...dirtyBuckets];
 
@@ -649,13 +783,16 @@ async function trySync() {
       const date = key.slice(0, sepIdx);
       const projectId = key.slice(sepIdx + 1);
       const totalSec = sumDurationSec(date, projectId);
-      const comment = comments[key] || "";
       const idx = rows.findIndex((r) => r.date === date && r.projectId === projectId && r.person === person);
+      // Kommentare schreibt die App nicht mehr -- was in einer bestehenden
+      // Zeile steht, bleibt aber stehen. Sonst räumte der nächste Sync die
+      // Kommentare alter Einträge stillschweigend aus.
+      const comment = idx >= 0 ? rows[idx].comment : "";
 
       // Alle Einträge für diesen Bucket wurden gelöscht (siehe
       // deleteBucketEntries()) -> Zeile aus der CSV entfernen statt mit 0
       // Minuten weiterzuführen.
-      if (totalSec <= 0 && !comment) {
+      if (totalSec <= 0) {
         if (idx >= 0) rows.splice(idx, 1);
         return;
       }
@@ -675,6 +812,7 @@ async function trySync() {
       body: updated
     });
     if (!putRes.ok) throw new Error(`Schreiben fehlgeschlagen (${putRes.status})`);
+    syncLauf++;
 
     dirtyBuckets = dirtyBuckets.filter((k) => !keysToSync.includes(k));
     saveState();
@@ -691,6 +829,99 @@ async function trySync() {
   }
 }
 
+// ---------- Heutige Zeiten vom Server holen ----------
+//
+// "Heute" zeigte bisher nur, was DIESER Browser selbst erfasst hat. Wer am
+// Morgen am Rechner anfängt und mittags am Telefon weitermacht, stand dort
+// vor einer leeren Liste -- obwohl die Zeit längst in der Jahres-CSV steht
+// und in der Auswertung auftaucht. Beim Start und bei jeder Rückkehr in die
+// App werden deshalb die heutigen Zeilen aus der CSV übernommen.
+//
+// Wessen Stand gilt, wenn beide etwas wissen:
+//
+// - Buckets mit noch nicht geschriebenen Änderungen (dirtyBuckets) bleiben
+//   unangetastet. Die gehen beim nächsten Sync in die Datei -- dort steht
+//   also der ÄLTERE Stand, und ihn zu übernehmen hiesse, die eigene Arbeit
+//   zurückzudrehen.
+// - Sonst gilt die Datei: dort steht, was alle Geräte zusammen erfasst haben.
+// - Was lokal steht, aber in der Datei fehlt, bleibt trotzdem stehen. Es
+//   stillschweigend zu löschen wäre der einzige Weg, auf dem diese Funktion
+//   Zeit vernichten könnte -- und der häufigste Grund für eine fehlende
+//   Zeile ist nicht "woanders gelöscht", sondern ein anderer Name in der
+//   Spalte "Person" (sie wird aus dem Benutzernamen abgeleitet).
+const heuteRueckzug = rueckzug(60, 900); // wie die Projektliste: 1 min, verdoppelnd bis 15 min
+let heuteGelesen = 0;                    // Zeitpunkt des letzten geglückten Lesens
+const HEUTE_ABSTAND_MS = 60000;          // ohne "erzwingen" höchstens einmal pro Minute
+
+// Übernimmt die heutigen Zeilen in die lokale Liste. Liefert true, wenn sich
+// dabei etwas geändert hat.
+function uebernimmHeute(rows) {
+  const heute = formatDate(new Date());
+  const person = personName();
+  let geaendert = false;
+
+  rows.forEach((r) => {
+    // Zugeordnet wird über ProjektID -- genau wie beim Schreiben (siehe
+    // trySync()). Eine von Hand ergänzte Zeile ohne ProjektID bliebe sonst
+    // hier sichtbar, würde beim Schreiben aber nicht wiedergefunden und ein
+    // zweites Mal angehängt.
+    if (r.date !== heute || r.person !== person || !r.projectId) return;
+    if (dirtyBuckets.includes(bucketKey(heute, r.projectId))) return;
+
+    const fernSec = Math.round((parseFloat(r.durationMin) || 0) * 60);
+    if (fernSec <= 0) return;
+    // Minuten mit zwei Nachkommastellen lösen 0,6 s auf -- was dieses Gerät
+    // selbst geschrieben hat, kommt also auf die Sekunde genau zurück und
+    // fällt hier durch. Ersetzt wird nur bei einem echten Unterschied.
+    if (sumDurationSec(heute, r.projectId) === fernSec) return;
+
+    entries = entries.filter((e) => !(e.date === heute && e.projectId === r.projectId));
+    entries.push({ id: uid(), date: heute, start: "", end: "", durationSec: fernSec, projectId: r.projectId });
+    geaendert = true;
+  });
+
+  return geaendert;
+}
+
+async function ladeHeuteVomServer(erzwingen = false) {
+  if (!isConfigured() || !navigator.onLine) return;
+  // Mitten im Schreiben wandert der Stand gerade -- dann lieber beim
+  // nächsten Mal.
+  if (syncing) return;
+  if (!erzwingen && (!heuteRueckzug.darf() || Date.now() - heuteGelesen < HEUTE_ABSTAND_MS)) return;
+
+  const stand = syncLauf;
+  try {
+    const text = await leseJahresCsv();
+    heuteGelesen = Date.now();
+    heuteRueckzug.erfolg();
+    // Während der Abfrage hat ein Sync geschrieben -> das Gelesene ist
+    // überholt. Es jetzt zu übernehmen machte den eben geschriebenen Stand
+    // wieder rückgängig.
+    if (syncing || syncLauf !== stand) return;
+    if (text === null) return; // Datei noch nicht angelegt
+    if (uebernimmHeute(parseCsvRows(text))) {
+      saveState();
+      render();
+    }
+  } catch (err) {
+    heuteRueckzug.fehler();
+    // Kein harter Fehler: die eigenen Zeiten stehen lokal, es fehlt nur der
+    // Stand der anderen Geräte.
+    console.warn("Heutige Zeiten konnten nicht geladen werden:", err);
+  }
+}
+
+// Erst holen, dann schreiben -- und zwar nacheinander. trySync() setzt
+// "syncing" sofort, ein gleichzeitig gestartetes Lesen stiege deshalb
+// wirkungslos wieder aus (siehe ladeHeuteVomServer()). In dieser Reihenfolge
+// steht ausserdem der Stand der Datei schon fest, bevor der eigene
+// zurückgeschrieben wird.
+async function abgleichen(erzwingen = false) {
+  await ladeHeuteVomServer(erzwingen);
+  await trySync();
+}
+
 // ---------- Init ----------
 
 function init() {
@@ -703,7 +934,7 @@ function init() {
   initSettingsUI({
     checkRelPath: davFileRelativePath,
     ensureFolderFn: ensureFolder,
-    onSaved: () => { render(); trySync(); refreshAppData(); }
+    onSaved: () => { render(); refreshAppData(); abgleichen(true); }
   });
 
   document.getElementById("manualEntryBtn").addEventListener("click", openManualEntry);
@@ -712,18 +943,36 @@ function init() {
   document.getElementById("saveManualBtn").addEventListener("click", saveManualEntry);
   document.getElementById("deleteManualBtn").addEventListener("click", deleteEditingEntry);
 
-  window.addEventListener("online", trySync);
+  document.getElementById("rueckBtn").addEventListener("click", openRueckwirkend);
+  document.getElementById("closeRueck").addEventListener("click", closeRueckwirkend);
+  document.getElementById("rueckCancelBtn").addEventListener("click", closeRueckwirkend);
+  document.getElementById("rueckSaveBtn").addEventListener("click", saveRueckwirkend);
+  document.querySelectorAll("#rueckChips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => setRueckDauer(Number(chip.dataset.min)));
+  });
+  ["rueckStunden", "rueckMinuten"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+      markRueckChips();
+      renderRueckVorschau();
+    });
+  });
+
+  window.addEventListener("online", () => abgleichen());
   window.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") { trySync(); refreshAppData(); }
+    if (document.visibilityState !== "visible") return;
+    refreshAppData();
+    // Beim Zurückkehren nachsehen, was inzwischen von einem anderen Gerät
+    // dazugekommen ist (gedrosselt, siehe ladeHeuteVomServer()).
+    abgleichen();
   });
 
   render();
-  timerHandle = setInterval(() => { tickTimer(); updateTodayTimes(); }, 1000);
+  timerHandle = setInterval(() => { tickTimer(); updateTodayTimes(); tickRueckVorschau(); }, 1000);
   setInterval(trySync, 30000); // periodischer Retry, falls offline verpasst
   setInterval(refreshAppData, 60000); // Projektliste alle 60s neu laden
 
   refreshAppData();
-  if (isConfigured()) trySync();
+  abgleichen(true);
 
   registerServiceWorkerWithAutoUpdate();
 }

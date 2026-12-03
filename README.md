@@ -1,7 +1,8 @@
 # Zeiterfassung ETH
 
 Zeit per Knopfdruck auf Projekte erfassen — ein Knopf pro Projekt, Stop,
-Nachtragen. Die Einträge werden als CSV auf die **ETH-Nextcloud
+Nachtragen, und für den Fall, dass man eine Unterbrechung zu spät merkt:
+rückwirkend wechseln. Die Einträge werden als CSV auf die **ETH-Nextcloud
 (wolke.ethz.ch)** synchronisiert. Läuft offline und synchronisiert, sobald
 wieder Netz da ist. Dazu eine filterbare Auswertung unter `dashboard/`.
 
@@ -168,7 +169,7 @@ Der Ordner wird bei Bedarf automatisch angelegt (`MKCOL`, Ebene für Ebene).
 
 ```
 Datum,Projekt,Dauer_Min,Kommentar,Person,ProjektID
-2026-11-17,Bauteilkatalog,310.25,Importpfad getestet,Jonasha,Bauteilkatalog
+2026-11-17,Bauteilkatalog,310.25,,Jonasha,Bauteilkatalog
 ```
 
 - **Eine Zeile pro Tag und Projekt**, nicht pro Start/Stop-Wechsel — mehrere
@@ -176,8 +177,10 @@ Datum,Projekt,Dauer_Min,Kommentar,Person,ProjektID
   die passende Zeile gesucht und aktualisiert; nur wirklich neue
   Tag/Projekt-Kombinationen werden angehängt.
 - `Dauer_Min` auf zwei Nachkommastellen.
-- `Kommentar` bezieht sich auf die Tagessumme, in der "Heute"-Liste nur für
-  den **heutigen** Tag editierbar.
+- `Kommentar` wird **nicht mehr geschrieben** und nirgends mehr angezeigt.
+  Die Spalte bleibt im Format, und was in einer bestehenden Zeile steht,
+  bleibt beim Synchronisieren unangetastet — ältere Dateien behalten ihre
+  Kommentare also, es kommen nur keine neuen mehr dazu.
 - `Person` wird aus dem Benutzernamen abgeleitet (Teil vor dem `@`, erster
   Buchstabe gross). In der Auswertung wird nicht danach gefiltert — die
   Spalte bleibt trotzdem, damit das Format zur Büro-App kompatibel ist und
@@ -199,14 +202,78 @@ und als Trennzeichen das Komma wählen, dann stimmen die Spalten.
 - **Stop** beendet den Zähler, ohne einen neuen zu starten.
 - **Nachtragen**: Zeit für ein beliebiges (auch vergangenes) Datum manuell
   eintragen.
+- **Rückwirkend wechseln**: siehe unten.
 - In der "Heute"-Liste lässt sich jeder Eintrag über das Stift-Symbol (✎)
-  bearbeiten: Dauer und Kommentar anpassen (überschreibt die bisherige
-  Summe) oder über "Löschen" ganz entfernen.
+  bearbeiten: Dauer anpassen (überschreibt die bisherige Summe) oder über
+  "Löschen" ganz entfernen.
 - Unten liegt die **Navigationsleiste** mit den drei Bereichen: Erfassen,
   Auswertung, Einstellungen.
 - Alles läuft lokal im Browser (localStorage), auch offline. Nicht
   synchronisierte Einträge werden nachgeliefert, sobald Netz da ist (Retry
   alle 30 s, sofort beim `online`-Ereignis).
+- **"Heute" zeigt auch, was auf einem anderen Gerät erfasst wurde** — siehe
+  unten.
+
+### "Heute" über mehrere Geräte
+
+"Heute" zeigte früher nur, was *dieser* Browser selbst erfasst hat: wer am
+Morgen am Rechner anfing und mittags am Telefon weitermachte, stand dort vor
+einer leeren Liste — obwohl die Zeit längst in der Jahres-CSV stand und in
+der Auswertung auftauchte.
+
+Beim Start, beim Zurückkehren in die App und beim Wiedererlangen der
+Verbindung werden deshalb die **heutigen Zeilen der Jahres-CSV übernommen**
+(gedrosselt auf höchstens eine Abfrage pro Minute, mit demselben Rückzug bei
+Fehlschlägen wie die Projektliste). Zugeordnet wird über `ProjektID` und
+`Person` — Zeilen anderer Leute und Zeilen ohne `ProjektID` bleibt die App
+fern, Letztere würde sie beim Schreiben sonst nicht wiederfinden und ein
+zweites Mal anhängen.
+
+Wessen Stand gilt, wenn beide etwas wissen:
+
+- **Noch nicht synchronisierte Buckets bleiben unangetastet.** Sie gehen
+  beim nächsten Sync in die Datei; dort steht also der ältere Stand.
+- **Sonst gilt die Datei** — dort steht, was alle Geräte zusammen erfasst
+  haben.
+- **Was lokal steht, in der Datei aber fehlt, bleibt trotzdem stehen.** Es
+  zu löschen wäre der einzige Weg, auf dem dieses Einlesen Zeit vernichten
+  könnte; der häufigste Grund für eine fehlende Zeile ist ausserdem nicht
+  "woanders gelöscht", sondern ein anderer Name in der Spalte `Person`.
+
+Das ersetzt keine echte Mehrgeräte-Zusammenführung: **wer zwei Geräte
+gleichzeitig laufen lässt**, bei dem überschreibt der zuletzt schreibende
+Sync weiterhin die Tagessumme des anderen. Für "Vormittag hier, Nachmittag
+dort" reicht es.
+
+### Rückwirkend wechseln
+
+Der häufigste Fehler im Alltag ist nicht das Vergessen, sondern die
+Unterbrechung: man sitzt eine halbe Stunde in einer Besprechung, und der
+Zähler läuft die ganze Zeit munter auf dem Projekt von vorhin weiter.
+
+Der Knopf **Rückwirkend wechseln** in der Statuskarte legt den Wechsel
+nachträglich auf den Zeitpunkt, an dem er tatsächlich stattgefunden hat:
+
+1. **Seit wann?** — 5/10/15/30/45 min, 1 h, 2 h antippen oder frei eintragen.
+2. **Was lief seither?** — ein Projekt, oder **Pause** (dann wird die Zeit
+   nur abgezogen und der Zähler bleibt stehen).
+3. Die Vorschau sagt in Worten, was das Übernehmen bewirkt — ab wann was
+   läuft und wie viel dem bisherigen Projekt abgezogen wird.
+
+Die abgezogene Zeit wird dem neuen Projekt gutgeschrieben, der Zähler läuft
+dort nahtlos weiter: nach "seit 30 min in einer Besprechung" steht er bei
+30 min, nicht bei 0.
+
+Zwei Grenzen:
+
+- **Weiter zurück als bis zum Start des laufenden Zählers geht es nicht.**
+  Alles davor steckt in bereits abgeschlossenen Einträgen; die rückwirkend
+  aufzutrennen wäre ein Umbuchen von Hand — dafür gibt es "Nachtragen" und
+  das Stift-Symbol. Die Vorschau sagt es, statt die Eingabe stillschweigend
+  zu kürzen.
+- Läuft gerade **nichts**, wird auch nichts abgezogen — das neue Projekt
+  beginnt dann einfach rückwirkend (nützlich, wenn man nach dem Stop noch
+  weitergearbeitet hat).
 
 ### Auswertung (`dashboard/`)
 
@@ -291,8 +358,8 @@ Zwei Stellen verdienen trotzdem einen bewussten Blick:
 liegen Inhalte *und* das App-Passwort im Worker im Klartext vor. Er speichert
 zwar nichts (siehe `worker.js` — kein KV, kein Log), aber die Daten laufen
 durch eine Infrastruktur ausserhalb der ETH. Für eine persönliche
-Zeiterfassung ist das meist unproblematisch; wenn in Projektnamen oder
-Kommentaren etwas steht, das die ETH nicht verlassen soll, ist es das nicht.
+Zeiterfassung ist das meist unproblematisch; wenn in den Projektnamen etwas
+steht, das die ETH nicht verlassen soll, ist es das nicht.
 
 **Die Alternative ohne Cloudflare:** die D-ARCH-IT bitten, für die eigene
 GitHub-Pages-Adresse CORS-Header freizuschalten. Dann in `shared/common.js`
@@ -335,6 +402,12 @@ localStorage und Cache-Speicher nach Origin, nicht nach Pfad:
   Projektliste.
 - **Keine Projektnummern** in der Projektliste und **kein Personen-Filter**
   in der Auswertung.
+- **Keine Kommentare.** Das Feld "was habe ich gemacht?" ist weg — in der
+  "Heute"-Liste, im Nachtragen-Dialog und in der Auswertungstabelle. Die
+  CSV-Spalte bleibt bestehen und bestehende Kommentare bleiben stehen (siehe
+  [Datenformat](#datenformat)), geschrieben wird nur keiner mehr.
+- **Rückwirkend wechseln** gibt es dort nicht (siehe
+  [Bedienung](#bedienung)).
 - **`PROXY_URL` darf leer sein** — dann geht es direkt gegen die Nextcloud
   (siehe Datenschutz oben).
 - **Andere Schriften.** Statt Nudica (ungeklärte Lizenz für ein zweites

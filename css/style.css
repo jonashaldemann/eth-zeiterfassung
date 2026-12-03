@@ -352,12 +352,15 @@ main {
   white-space: nowrap;
 }
 
-/* ---------- Stop / Nachtragen (in der Statuskarte) ---------- */
+/* ---------- Stop / Nachtragen / Rückwirkend (in der Statuskarte) ---------- */
 
 .control-buttons {
   display: grid;
-  /* Zwei Knöpfe (Stop, Nachtragen) -- "Pause" ist entfallen, es tat
-     dasselbe wie "Stop". */
+  /* Oben die beiden Knöpfe für den Augenblick (Stop, Nachtragen), darunter
+     über die volle Breite das Richtigstellen im Nachhinein. Nebeneinander
+     passten die drei Beschriftungen auf einem schmalen Telefon nicht.
+     ("Pause" gab es früher zusätzlich und ist entfallen -- es tat dasselbe
+     wie "Stop".) */
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-top: 16px;
@@ -375,9 +378,14 @@ main {
 }
 .control-buttons .proj-btn[data-action="STOP"] { background: #000; color: #fff; }
 .control-buttons .proj-btn.manual { background: var(--surface-2); color: #000; }
+.control-buttons .proj-btn.rueck {
+  grid-column: 1 / -1;
+  background: var(--surface-2);
+  color: #000;
+}
 
-/* Quadrat bzw. Plus vor der Beschriftung -- rein dekorativ, deshalb als
-   CSS-Inhalt und nicht als eigenes Element im HTML. */
+/* Quadrat, Plus bzw. Pfeil vor der Beschriftung -- rein dekorativ, deshalb
+   als CSS-Inhalt und nicht als eigenes Element im HTML. */
 .control-buttons .proj-btn[data-action="STOP"]::before {
   content: "";
   width: 13px;
@@ -387,6 +395,12 @@ main {
 }
 .control-buttons .proj-btn.manual::before {
   content: "+";
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+.control-buttons .proj-btn.rueck::before {
+  content: "↺";
   font-size: 19px;
   font-weight: 600;
   line-height: 1;
@@ -427,13 +441,15 @@ main {
 }
 
 /* Farbbalken links in der Projektfarbe -- die Farbe steht als --brillant
-   an der Zeile (siehe renderToday()). */
+   an der Zeile (siehe renderToday()). Genau so hoch wie die Zeile selbst:
+   seit dem Wegfall des Kommentarfeldes ist eine Zeile nur noch einzeilig,
+   ein zusätzlich eingerückter Balken bliebe als kurzer Strich übrig. */
 .today-list li[data-project-id]::before {
   content: "";
   position: absolute;
   left: 10px;
-  top: 14px;
-  bottom: 14px;
+  top: 12px;
+  bottom: 12px;
   width: 4px;
   border-radius: 2px;
   background: var(--brillant, var(--border));
@@ -446,7 +462,6 @@ main {
   width: 100%;
   gap: 12px;
   font-size: 14px;
-  margin-bottom: 8px;
 }
 
 .today-list .proj-name {
@@ -475,19 +490,6 @@ main {
   padding: 4px 2px 4px 8px;
 }
 .today-edit-btn:active { color: var(--text); }
-
-.comment-input {
-  width: 100%;
-  background: var(--surface-2);
-  border: none;
-  color: var(--text);
-  border-radius: 12px;
-  padding: 9px 12px;
-  font-size: 13px;
-  font-family: var(--font-text);
-}
-.comment-input::placeholder { color: var(--text-muted); }
-.comment-input:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
 /* ---------- Navigationsleiste unten ---------- */
 
@@ -760,6 +762,93 @@ textarea:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; 
   flex: none;
 }
 
+/* ---------- Rückwirkend wechseln (Bottom-Sheet) ---------- */
+
+.sheet-intro {
+  margin: 2px 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Übliche Unterbrechungslängen zum Antippen -- die beiden Zahlenfelder
+   darunter bleiben für alles andere. */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  background: var(--surface-2);
+  border: none;
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip.selected { background: #000; color: #fff; }
+
+/* Zielauswahl: flacher als die Projektkacheln auf der Hauptseite -- im
+   Sheet stehen sie unter zwei weiteren Eingaben und sollen nicht die halbe
+   Höhe fressen. Farben kommen wie überall als --brillant/--tonal mit. */
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.pick-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--surface-2);
+  border: none;
+  border-radius: 12px;
+  padding: 11px 12px;
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pick-btn::before {
+  content: "";
+  width: 16px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--tonal, var(--border));
+  flex: none;
+}
+.pick-btn.selected { background: var(--brillant, var(--accent-primary)); color: #000; }
+.pick-btn.selected::before { background: rgba(0, 0, 0, 0.22); }
+.pick-btn.pause {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.pick-btn.pause::before {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.pick-btn.pause.selected { background: #000; color: #fff; }
+
+/* Was das Übernehmen bewirkt, in Worten -- der eigentliche Schutz vor
+   Fehlbuchungen (siehe renderRueckVorschau() in app.js). */
+.vorschau {
+  background: var(--surface-2);
+  border-radius: var(--radius-btn);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 /* Primärknopf über die volle Breite, darüber die sekundären nebeneinander
    (order, damit die bestehende Reihenfolge im HTML unberührt bleibt). */
 .form-actions {
@@ -785,6 +874,12 @@ textarea:focus { outline: 2px solid var(--accent-primary); outline-offset: 1px; 
   flex: 1 1 100%;
   order: 2;
 }
+.btn-primary:disabled {
+  background: #C9C9C9;
+  color: #FFFFFF;
+  cursor: default;
+}
+.btn-primary:disabled:active { transform: none; }
 .btn-secondary {
   background: var(--surface-2);
   color: var(--text);

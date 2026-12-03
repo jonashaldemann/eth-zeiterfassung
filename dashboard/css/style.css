@@ -315,5 +315,4 @@ main, .topbar, .tabbar-inner {
 
 /* ---------- Einträge ---------- */
 
-td.comment-cell { white-space: normal; min-width: 160px; color: var(--text-muted); }
 .empty-row td { text-align: center; color: var(--text-muted); padding: 20px; }

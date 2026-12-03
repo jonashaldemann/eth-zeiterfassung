@@ -14,7 +14,7 @@
      Abhängigkeit der App. Fehlt sie (offline, Kit nicht freigeschaltet),
      greift das selbst gehostete Archivo 900, siehe css/style.css. -->
 <link rel="stylesheet" href="https://use.typekit.net/vdb2mla.css">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
     <div class="control-buttons">
       <button class="proj-btn control stop" data-action="STOP">Stop</button>
       <button class="proj-btn control manual" id="manualEntryBtn" type="button">Nachtragen</button>
+      <button class="proj-btn control rueck" id="rueckBtn" type="button">Rückwirkend wechseln</button>
     </div>
   </section>
 
@@ -142,8 +143,6 @@
           <span class="duration-unit">min</span>
         </div>
       </div>
-      <label>Kommentar (optional)</label>
-      <input type="text" id="manualComment" placeholder="Was wurde gemacht?">
     </div>
 
     <div class="form-actions">
@@ -155,7 +154,58 @@
   </div>
 </div>
 
-<script src="shared/common.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<!-- Rückwirkend wechseln: den Wechsel nachträglich auf den Zeitpunkt legen,
+     an dem er wirklich stattgefunden hat (siehe app.js). -->
+<div id="rueckOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Rückwirkend wechseln</h2>
+      <button id="closeRueck" class="icon-btn" aria-label="Schliessen">&times;</button>
+    </div>
+
+    <p class="sheet-intro">
+      Unterbrochen worden und zu spät gemerkt? Die seither gezählte Zeit wird
+      dem laufenden Projekt abgezogen und dem neuen gutgeschrieben — der
+      Zähler läuft dort nahtlos weiter.
+    </p>
+
+    <div class="form-group">
+      <label>Seit wann machst du etwas anderes?</label>
+      <div class="chip-row" id="rueckChips">
+        <button type="button" class="chip" data-min="5">5 min</button>
+        <button type="button" class="chip" data-min="10">10 min</button>
+        <button type="button" class="chip" data-min="15">15 min</button>
+        <button type="button" class="chip" data-min="30">30 min</button>
+        <button type="button" class="chip" data-min="45">45 min</button>
+        <button type="button" class="chip" data-min="60">1 h</button>
+        <button type="button" class="chip" data-min="120">2 h</button>
+      </div>
+      <div class="duration-row">
+        <div class="duration-cell">
+          <input type="number" id="rueckStunden" min="0" max="23" placeholder="0" inputmode="numeric">
+          <span class="duration-unit">h</span>
+        </div>
+        <span class="duration-sep" aria-hidden="true">:</span>
+        <div class="duration-cell">
+          <input type="number" id="rueckMinuten" min="0" max="59" placeholder="0" inputmode="numeric">
+          <span class="duration-unit">min</span>
+        </div>
+      </div>
+
+      <label>Was lief seither?</label>
+      <div class="pick-grid" id="rueckZiele"></div>
+    </div>
+
+    <div class="vorschau" id="rueckVorschau"></div>
+
+    <div class="form-actions">
+      <button id="rueckCancelBtn" class="btn-secondary">Abbrechen</button>
+      <button id="rueckSaveBtn" class="btn-primary">Übernehmen</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared/common.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

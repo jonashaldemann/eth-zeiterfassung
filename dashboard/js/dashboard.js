@@ -59,15 +59,18 @@ function parseCsvLine(line) {
   return result;
 }
 
+// Die vierte Spalte ("Kommentar") wird nur noch übersprungen: die App
+// schreibt keine Kommentare mehr und die Auswertung zeigt keine an. Im
+// Format bleibt die Spalte stehen, damit bestehende Dateien weiter
+// eingelesen werden können (siehe CSV_HEADER in ../app.js).
 function parseCsvRows(text) {
   const lines = text.split(/\r?\n/).filter((l) => l.length > 0);
   return lines.slice(1).map((line) => {
-    const [date, project, durationMin, comment, person, projectId] = parseCsvLine(line);
+    const [date, project, durationMin, , person, projectId] = parseCsvLine(line);
     return {
       date,
       project,
       durationMin: parseFloat(durationMin) || 0,
-      comment: comment || "",
       person: person || "",
       projectId: projectId || ""
     };
@@ -604,7 +607,7 @@ function renderDayBarChart(containerId, grouped) {
 function renderTable(rows) {
   const body = document.getElementById("entriesBody");
   if (rows.length === 0) {
-    body.innerHTML = '<tr class="empty-row"><td colspan="4">Keine Einträge für diesen Filter</td></tr>';
+    body.innerHTML = '<tr class="empty-row"><td colspan="3">Keine Einträge für diesen Filter</td></tr>';
     return;
   }
   const sorted = [...rows].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -614,7 +617,6 @@ function renderTable(rows) {
         <td>${escapeHtml(r.date)}</td>
         <td>${escapeHtml(r.project)}</td>
         <td>${formatHM(r.durationMin)}</td>
-        <td class="comment-cell">${escapeHtml(r.comment)}</td>
       </tr>`
     )
     .join("");
